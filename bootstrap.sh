@@ -174,6 +174,11 @@ for f in $FILES; do
     # .template-upstream.yml points at the template and must keep doing so.
     bootstrap.sh|*.pdf|*.png|*.parquet|uv.lock|code/vendor/*|tools/templates/*) continue ;;
     .template-upstream.yml) continue ;;
+    # README.md is not edited but moved to docs/documentation/ verbatim, so that
+    # `make template-update` can follow the rename and merge upstream edits to
+    # it cleanly. The project's own README is generated below. See "the project
+    # README" further down.
+    README.md) continue ;;
   esac
   [ -f "$f" ] || continue
 
@@ -221,8 +226,61 @@ fi
 sed_i "s|^- \*\*Template:\*\* \`.*\`|- **Template:** \`$PAPER_TEMPLATE\`|" \
   "docs/$PAPER_SLUG/AGENTS.md" 2>/dev/null || true
 
-# --- project README ----------------------------------------------------------
-sed_i -e "1s|^# .*|# $PROJECT_NAME|" README.md
+# --- the project README -------------------------------------------------------
+# The template's README documents the machinery; a project needs a README about
+# the research. So the handbook moves to docs/documentation/ *unchanged* — an
+# untouched file is a rename git can follow, which keeps `make template-update`
+# merging upstream edits to it without conflict — and the skeleton it carries at
+# the bottom becomes the new README.md with the answers above filled in.
+DOC_HANDBOOK=docs/documentation/README.md
+
+mkdir -p docs/documentation
+git mv README.md "$DOC_HANDBOOK" 2>/dev/null || mv README.md "$DOC_HANDBOOK"
+
+TEMPLATE_LINK=${TEMPLATE_URL%.git}
+TEMPLATE_LINK=${TEMPLATE_LINK:-https://github.com/raphaelschwinger/research-monorepo-template}
+PROJECT_SLUG=$(slugify "$PROJECT_NAME")
+YEAR=$(date +%Y)
+# shields.io reads `-` as a field separator, so a literal one has to be doubled.
+VENUE_BADGE=$(echo "${VENUE:-TBD}" | sed -e 's/-/--/g' -e 's/ /_/g')
+LAST_NAME=$(echo "$AUTHOR_NAME" | awk '{print tolower($NF)}' | tr -cd '[:alnum:]')
+CITE_KEY="${LAST_NAME:-you}$YEAR$(echo "$PROJECT_SLUG" | cut -d- -f1)"
+
+awk '/PROJECT-README-SKELETON:START/{f=1;next} /PROJECT-README-SKELETON:END/{f=0} f' \
+  "$DOC_HANDBOOK" > README.md
+
+sed_i \
+  -e "s|{{PROJECT_NAME}}|$PROJECT_NAME|g" \
+  -e "s|{{PROJECT_SLUG}}|$PROJECT_SLUG|g" \
+  -e "s|{{PAPER_TITLE}}|$PAPER_TITLE|g" \
+  -e "s|{{PAPER_SLUG}}|$PAPER_SLUG|g" \
+  -e "s|{{STUDY_SLUG}}|$STUDY_SLUG|g" \
+  -e "s|{{AUTHOR_NAME}}|$AUTHOR_NAME|g" \
+  -e "s|{{AFFILIATION}}|$AFFILIATION|g" \
+  -e "s|{{TEMPLATE_URL}}|$TEMPLATE_LINK|g" \
+  -e "s|{{VENUE_BADGE}}|$VENUE_BADGE|g" \
+  -e "s|{{CITE_KEY}}|$CITE_KEY|g" \
+  -e "s|{{YEAR}}|$YEAR|g" \
+  README.md
+
+if [ ! -s README.md ]; then
+  echo "warning: could not extract the README skeleton — writing a minimal one"
+  printf '# %s\n\nSee [docs/documentation/README.md](%s) for how this repository works.\n' \
+    "$PROJECT_NAME" "$DOC_HANDBOOK" > README.md
+fi
+
+cat > docs/documentation/AGENTS.md <<'EOF'
+# Agent instructions
+
+This directory is documentation *about the repository itself*, moved here by
+`bootstrap.sh` from the template it was generated from.
+
+- `README.md` here is the template handbook. It is kept **verbatim** so that
+  `make template-update` can follow the rename and merge upstream edits to it
+  without conflict — do not rewrite it to describe this project. Project-specific
+  documentation belongs in the root `README.md` or in `docs/notes/`.
+- The authoritative conventions for agents are in the root `AGENTS.md`.
+EOF
 
 # --- dev container -----------------------------------------------------------
 case "$KEEP_DEVCONTAINER" in
@@ -294,6 +352,8 @@ Done.
   docs/$PAPER_SLUG/          your paper
   code/studies/$STUDY_SLUG/  your first study
   references.bib             the single bibliography
+  README.md                  your project README — fill in Description
+  docs/documentation/        how this repository works (the template handbook)
 
 Write in docs/$PAPER_SLUG/: metadata.tex, abstract.tex, text.tex.
 main.tex is generated from the '$PAPER_TEMPLATE' template — switch it with
@@ -312,7 +372,7 @@ then run: make sync-paper PAPER=$PAPER_SLUG
 This project stays connected to the template it came from:
   make template-update       pull in template improvements
   make template-contribute   send a fix back as a PR
-See README.md, "Staying in sync with upstreams".
+See docs/documentation/README.md, "Staying in sync with upstreams".
 
 This script has deleted itself; commit the result when you are happy with it.
 EOF

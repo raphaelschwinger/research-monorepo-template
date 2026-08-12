@@ -16,6 +16,7 @@ the script that drew it. In addition, tooling is provided to enable syncing to a
 ```
 references.bib          single source of truth for every document
 docs/<document>/        one LaTeX document each; syncs to Overleaf as a subtree
+docs/documentation/     this handbook, after bootstrap.sh moves it here
 docs/notes/             place for your notes
 figures/                hand-authored draw.io schematics + export pipeline
 code/                   all experiment code
@@ -41,6 +42,11 @@ cd my-project
 `template` remote, so this project can keep pulling improvements from the
 template it came from — see [below](#staying-in-sync-with-upstreams). On a clone
 that skipped submodules, run `make devcontainer-init`.
+
+It also moves **this file** — the template handbook you are reading — to
+`docs/documentation/README.md`, and puts a project README in its place, filled
+in with your project name, paper and study. The skeleton it starts from is
+[at the bottom of this file](#the-project-readme).
 
 Then:
 
@@ -226,10 +232,13 @@ make template-update    # merge template improvements made since your copy
 
 It is an ordinary three-way merge carrying only what came after your link point.
 **Expect conflicts in the handful of files `bootstrap.sh` rewrote for you** — the
-README title, the `STUDY` default in the Makefile, the renamed example document
-and study. Keep your version in those. The substance of a template update lands
-in `tools/`, `Makefile`, `figures/tools/` and `.github/`, which bootstrap does
-not touch. To take one fix rather than everything, cherry-pick instead:
+`STUDY` default in the Makefile, the renamed example document and study. Keep
+your version in those. The substance of a template update lands in `tools/`,
+`Makefile`, `figures/tools/` and `.github/`, which bootstrap does not touch.
+This handbook is moved rather than edited, so updates to it follow the rename
+into `docs/documentation/README.md` and merge cleanly; your own root `README.md`
+is yours alone and the template never touches it. To take one fix rather than
+everything, cherry-pick instead:
 
 ```bash
 git fetch template && git log --oneline HEAD..template/main
@@ -325,3 +334,112 @@ first commit:
 ## License
 
 Add your own before publishing.
+
+---
+
+## The project README
+
+Everything above documents the *template*. A project generated from it needs a
+README about the research, not about the machinery — so `bootstrap.sh` moves
+this file to `docs/documentation/README.md` (verbatim, so template updates to it
+keep merging cleanly) and writes the skeleton below to `README.md`, substituting
+the `{{...}}` placeholders with what you answered.
+
+To regenerate or restore it later, copy the block between the two
+`PROJECT-README-SKELETON` markers in `docs/documentation/README.md`.
+
+<!-- PROJECT-README-SKELETON:START -->
+<div align="center">
+
+# {{PROJECT_NAME}}
+
+[![python](https://img.shields.io/badge/-Python_3.12-3776ab?logo=python&logoColor=white)](https://www.python.org/)
+[![uv](https://img.shields.io/badge/-uv-de5fe9?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
+[![hydra](https://img.shields.io/badge/config-Hydra_1.3-89b8cd)](https://hydra.cc/)
+[![ruff](https://img.shields.io/badge/code%20style-ruff-d7ff64?logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
+[![template](https://img.shields.io/badge/-research--monorepo--template-017F2F?style=flat&logo=github&labelColor=gray)]({{TEMPLATE_URL}})
+<br>
+[![paper](https://img.shields.io/badge/paper-arXiv:XXXX.XXXXX-b31b1b.svg)](https://arxiv.org/)
+[![venue](https://img.shields.io/badge/venue-{{VENUE_BADGE}}-4b44ce.svg)](#)
+
+**{{PAPER_TITLE}}**
+
+{{AUTHOR_NAME}} · {{AFFILIATION}}
+
+</div>
+
+## Description
+
+<!-- What question does this project answer, and what is the short version of
+     the answer? Two or three sentences — the abstract lives in the paper. -->
+
+## Installation
+
+```bash
+git clone <this-repo> && cd {{PROJECT_SLUG}}
+make setup                 # uv sync   (add: uv sync --extra ml   for torch)
+```
+
+Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and a TeX distribution for
+the paper. A CUDA dev container is in `.devcontainer/` — `make devcontainer-init`
+after cloning, then reopen the folder in it.
+
+## How to run
+
+```bash
+make all                   # results -> figures -> paper, the whole chain
+make results               # run the study, write aggregated results
+make plots                 # rebuild every data figure from those results
+make paper                 # compile docs/{{PAPER_SLUG}} -> build/main.pdf
+make check                 # what CI checks
+```
+
+Experiments are configured with Hydra; a *study* is one config plus one results
+directory, and `study=<name>` reproduces it exactly:
+
+```bash
+uv run python -m research.tasks.train study={{STUDY_SLUG}}
+uv run python -m research.tasks.train study={{STUDY_SLUG}} seed=1 trainer.max_epochs=20
+```
+
+<!-- List the studies as you add them:
+
+| Study | What it answers | Results |
+|---|---|---|
+| `{{STUDY_SLUG}}` | ... | `code/studies/{{STUDY_SLUG}}/results/` |
+-->
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `docs/{{PAPER_SLUG}}/` | the paper — write in `metadata`/`abstract`/`text`/`acronyms.tex` |
+| `docs/documentation/` | how this repository works: bib, figures, Overleaf, upstreams |
+| `docs/notes/` | background notes (MyST) |
+| `references.bib` | the single bibliography; the only one edited by hand |
+| `code/src/research/` | the installable package |
+| `code/configs/` | Hydra configs |
+| `code/studies/{{STUDY_SLUG}}/` | results, figure scripts, slurm scripts |
+| `figures/` | hand-authored draw.io schematics |
+| `data/` | datasets and checkpoints — gitignored |
+
+Results and figure PDFs are committed and reproducible: CI re-runs the study and
+requires the committed files back byte for byte. Never hand-edit a generated
+file — regenerate it. The rules are in
+[`docs/documentation/README.md`](docs/documentation/README.md) and, for AI
+assistants, [`AGENTS.md`](AGENTS.md).
+
+## Citation
+
+```bibtex
+@misc{{{CITE_KEY}},
+  title  = {{{PAPER_TITLE}}},
+  author = {{{AUTHOR_NAME}}},
+  year   = {{{YEAR}}},
+}
+```
+
+## License
+
+<!-- Add one before publishing. -->
+<!-- PROJECT-README-SKELETON:END -->

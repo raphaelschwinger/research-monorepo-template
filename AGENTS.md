@@ -1,8 +1,10 @@
 # Agent instructions
 
-Conventions for AI assistants working in this repository. Human-facing
-quickstart lives in `README.md`. Per-document specifics (venue, deadlines, page
-limits) live in `docs/<document>/AGENTS.md`.
+Conventions for AI assistants working in this repository. The human-facing
+handbook for the machinery is `docs/documentation/README.md` (it is the root
+`README.md` until `bootstrap.sh` moves it there and puts a project README in its
+place). Per-document specifics (venue, deadlines, page limits) live in
+`docs/<document>/AGENTS.md`.
 
 ## What this repository is
 
@@ -13,6 +15,7 @@ script and the data that produced it.
 ```
 references.bib          SINGLE SOURCE OF TRUTH for every document
 docs/<document>/        one LaTeX document each; syncs to Overleaf as a subtree
+docs/documentation/     the template handbook — kept verbatim, do not rewrite
 docs/notes/             MyST site for background notes (reads the root bib directly)
 figures/                hand-authored draw.io schematics, shared across documents
 figures/tools/          the draw.io export + normalization pipeline
@@ -45,6 +48,7 @@ This is the most important thing to understand before editing anything.
 | `code/studies/*/results/*.parquet` | generated, **committed** | no — regenerate with `make results` |
 | `figures/*.drawio` | source | yes |
 | `figures/*.drawio.{svg,png,pdf}` | generated, **committed** | no — regenerate with `make drawio` |
+| `docs/documentation/README.md` | upstream, **committed** | no — it merges from the template |
 | `code/vendor/<name>/**` | upstream, **committed** | no — see "Upstreams" |
 | `code/vendor/vendors.yml` | registry | **no** — written by `make vendor-add` |
 | `.template-upstream.yml` | **source** | yes — the one place the template URL lives |
@@ -218,8 +222,8 @@ merge machinery.
 ## Upstreams
 
 Besides Overleaf, three things here come from another repository, and all three
-are **two-way**. Human-facing detail is in `README.md`, "Staying in sync with
-upstreams".
+are **two-way**. Human-facing detail is in `docs/documentation/README.md`,
+"Staying in sync with upstreams".
 
 | Upstream | In | Out | Config |
 |---|---|---|---|

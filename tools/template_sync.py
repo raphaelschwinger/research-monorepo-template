@@ -75,10 +75,12 @@ def is_linked(root: Path) -> bool:
 
 
 CONFLICT_HELP = """
-Conflicts are expected in the files bootstrap.sh rewrote for this project —
-README.md's title line, the STUDY default in the Makefile, and the renamed
-example document and study. Keep your version in those; the substance of a
-template update lives in tools/, Makefile, figures/tools/ and .github/.
+Conflicts are expected in the files bootstrap.sh rewrote for this project — the
+STUDY default in the Makefile, and the renamed example document and study. Keep
+your version in those; the substance of a template update lives in tools/,
+Makefile, figures/tools/ and .github/. The template's README arrives as an edit
+to docs/documentation/README.md, which bootstrap.sh moved there unchanged so
+that this merge stays clean; your own root README.md is never touched.
 
   git status                 # see what conflicted
   git mergetool              # or edit the files by hand
