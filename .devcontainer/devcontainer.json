@@ -1,0 +1,89 @@
+// Dev container for this research monorepo: CUDA + uv, non-root user matching
+// your host UID/GID, GPU passthrough.
+//
+// The image itself comes from .devcontainer/base, a git submodule of
+// https://github.com/raphaelschwinger/cuda-python-devcontainer — shared across
+// projects, updated with `make devcontainer-update`. Do not edit files under
+// base/; put project-specific settings in THIS file, which layers on top.
+//
+// After cloning, fetch the submodule before opening the container:
+//   git submodule update --init --recursive
+{
+  "name": "research-monorepo",
+
+  // Build the submodule's Dockerfile. `context` must be base/ too: the
+  // Dockerfile COPYs config/.tmux.conf relative to the build context.
+  "build": {
+    "dockerfile": "base/Dockerfile",
+    "context": "base",
+    "args": {
+      // Valid combinations: https://hub.docker.com/r/nvidia/cuda/tags
+      "VARIANT": "ubuntu22.04",
+      "CUDA_VERSION": "12.4.1",
+      "USERNAME": "vscode",
+      "USER_UID": "${localEnv:UID:1000}",
+      "USER_GID": "${localEnv:GID:1000}"
+    }
+  },
+
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+
+  "runArgs": [
+    "--gpus",
+    "all",
+    "--shm-size=32gb",
+    "--name",
+    "${localEnv:USER}_${localWorkspaceFolderBasename}"
+  ],
+
+  "mounts": [
+    // SSH keys, so git push and cluster access work inside the container.
+    "source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,readonly,type=bind"
+
+    // --- Datasets on bulk storage (optional) --------------------------------
+    // `data/` is part of the workspace, so it is ALREADY visible inside the
+    // container with no mount at all — that is the default and it needs no
+    // configuration.
+    //
+    // Uncomment the line below only when the data must live somewhere else,
+    // e.g. server storage rather than the repo disk. It redirects data/ onto
+    // $RESEARCH_DATA_DIR:
+    //
+    //   export RESEARCH_DATA_DIR=/datahome/you/thisproject
+    //
+    // Note there is no default: with the line uncommented and the variable
+    // unset, the container will refuse to start rather than silently write to
+    // the wrong disk. See data/README.md.
+    //
+    // ,"source=${localEnv:RESEARCH_DATA_DIR},target=/workspaces/${localWorkspaceFolderBasename}/data,type=bind,consistency=cached"
+  ],
+
+  // Make sure data/ exists on the host before the container starts, so the
+  // workspace mount always exposes it.
+  "initializeCommand": "mkdir -p data",
+
+  // uv resolves into .venv inside the workspace, so the environment survives
+  // container rebuilds. --frozen: a rebuild must not silently relock.
+  "postCreateCommand": "uv sync --frozen || uv sync",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "charliermarsh.ruff",
+        "ms-toolsai.jupyter",
+        "james-yu.latex-workshop",
+        "github.copilot"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+        "latex-workshop.latex.outDir": "%DIR%/build"
+      }
+    }
+  },
+
+  "remoteUser": "vscode"
+}

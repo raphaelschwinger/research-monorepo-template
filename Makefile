@@ -23,7 +23,8 @@ FIGURE_SCRIPTS := $(wildcard code/studies/*/figures/*.py)
 .PHONY: help all setup results plots drawio figures check-figures sync-bib \
         bib-absorb check-generated paper papers watch notes clean clean-all \
         lint format test check sync-paper pull-paper arxiv wordcount diff \
-        vendor-add vendor-update templates set-template new-paper
+        vendor-add vendor-update templates set-template new-paper \
+        devcontainer-init devcontainer-update
 
 # --- meta --------------------------------------------------------------------
 
@@ -175,6 +176,17 @@ vendor-add:  ## vendor an upstream ML template: make vendor-add NAME=x URL=git@.
 vendor-update:  ## pull upstream changes: make vendor-update NAME=x URL=git@...
 	@test -n "$(NAME)" -a -n "$(URL)" || { echo "usage: make vendor-update NAME=<dir> URL=<git-url> [REF=main]"; exit 1; }
 	git subtree pull --prefix=code/vendor/$(NAME) $(URL) $(or $(REF),main) --squash
+
+# --- dev container ------------------------------------------------------------
+
+devcontainer-init:  ## fetch .devcontainer/base (run once after cloning)
+	git submodule update --init --recursive
+	@echo "ready — reopen the folder in the dev container"
+
+devcontainer-update:  ## update .devcontainer/base to the latest upstream commit
+	git submodule update --remote .devcontainer/base
+	@git -C .devcontainer/base log --oneline -1
+	@echo "commit .devcontainer/base to pin the new revision"
 
 # --- quality -----------------------------------------------------------------
 

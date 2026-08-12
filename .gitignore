@@ -41,10 +41,15 @@ __pycache__/
 # would also match source packages such as code/src/research/data/, silently
 # leaving them out of the repository.
 /logs/
-/data/
 outputs/
 wandb/
 multirun/
+
+# data/ holds every dataset, checkpoint and download. Its contents are ignored,
+# but the directory itself is tracked through its README so that a fresh clone
+# has it and `research.paths` always resolves. See data/README.md.
+/data/*
+!/data/README.md
 
 # --- Agent / pipeline scratch -----------------------------------------------
 artifacts/

@@ -25,6 +25,8 @@ code/                   all experiment code
   vendor/                 upstream ML templates, vendored via git subtree
 tools/                  bib materialization, Overleaf sync, staleness checks
   templates/              LaTeX document templates (IEEE, arXiv)
+data/                   datasets, checkpoints, downloads — gitignored
+.devcontainer/          CUDA + uv dev container (base/ is a git submodule)
 ```
 
 ## Quickstart
@@ -34,6 +36,9 @@ gh repo create my-project --template <this-repo> --private --clone
 cd my-project
 ./bootstrap.sh          # names your project, renames the example, self-destructs
 ```
+
+`bootstrap.sh` fetches the dev container submodule for you. On a clone that
+skipped submodules, run `make devcontainer-init`.
 
 Then:
 
@@ -113,8 +118,37 @@ habits are what keep `text.tex` compiling under all four.
 | draw.io desktop | schematic export (optional) | `brew install --cask drawio` |
 | `mystmd` | notes site (optional) | `npm install -g mystmd` |
 | `gh` | creating Overleaf satellite repos (optional) | `brew install gh` |
+| Docker + VS Code Dev Containers | GPU dev container (optional) | see below |
 
 Python 3.12. One `uv.lock` covers the whole repository.
+
+## Dev container and data
+
+`.devcontainer/base` is a git submodule of
+[cuda-python-devcontainer](https://github.com/raphaelschwinger/cuda-python-devcontainer):
+CUDA, uv, a non-root user matching your host UID/GID, `--gpus all`.
+`.devcontainer/devcontainer.json` layers this project's settings on top — edit
+that, never anything under `base/`.
+
+```bash
+make devcontainer-init      # fetch the submodule (bootstrap does this for you)
+make devcontainer-update    # bump to the latest upstream, then commit the change
+```
+
+**Datasets, checkpoints and downloads go in `data/`.** Its contents are
+gitignored; only `data/README.md` is tracked so the directory always exists.
+Because the workspace is bind-mounted, `data/` is already there inside the
+container with no configuration.
+
+When the data must live on bulk storage instead, set `RESEARCH_DATA_DIR` and
+uncomment the override mount in `.devcontainer/devcontainer.json`:
+
+```bash
+export RESEARCH_DATA_DIR=/datahome/you/thisproject
+```
+
+Code reaches it through `research.paths` or the Hydra `${paths.data_dir}` —
+never a hardcoded path, since Hydra changes the working directory at runtime.
 
 ## Common tasks
 

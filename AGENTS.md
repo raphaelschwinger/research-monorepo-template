@@ -22,6 +22,9 @@ code/configs/           Hydra config tree
 code/studies/<name>/    per-study results, figure scripts, slurm scripts
 code/vendor/            upstream ML template(s), vendored via git subtree
 tools/                  bib materialization, Overleaf sync, staleness checks
+tools/templates/        LaTeX document templates
+data/                   datasets, checkpoints, downloads — gitignored
+.devcontainer/          CUDA + uv dev container; base/ is a git submodule
 ```
 
 ## The generated-file contract
@@ -225,6 +228,39 @@ merge machinery.
 - `code/vendor/` holds upstream templates vendored via `git subtree`. It is
   excluded from linting and is **not yours to edit** — changes there are lost on
   the next `make vendor-update`. Layer your own code in `code/src/research/`.
+
+## Data
+
+Everything that is not code, results or prose — datasets, checkpoints,
+downloaded weights, W&B offline runs — goes in **`data/`**. Its contents are
+gitignored; only `data/README.md` is tracked, so the directory exists on a fresh
+clone.
+
+- Locate it with `research.paths.repo_root() / "data"` or the Hydra
+  `${paths.data_dir}`. **Never** hardcode a path or rely on the working
+  directory — Hydra changes the CWD at runtime.
+- Do not commit anything from `data/`. If something there feels worth
+  committing, it belongs in `code/studies/<name>/results/` in aggregated form.
+- On a cluster, `paths=default_linux` reads `$DATA_DIR` and falls back to `data/`.
+
+## Dev container
+
+`.devcontainer/base` is a **git submodule** of
+[cuda-python-devcontainer](https://github.com/raphaelschwinger/cuda-python-devcontainer)
+— CUDA, uv, a non-root user matching the host UID/GID, GPU passthrough.
+
+```bash
+make devcontainer-init      # after cloning: fetch the submodule
+make devcontainer-update    # move to the latest upstream commit, then commit the bump
+```
+
+**Do not edit anything under `.devcontainer/base/`** — it is upstream and shared
+across projects, so changes are lost on the next update. Project-specific
+settings go in `.devcontainer/devcontainer.json`, which layers on top of it.
+
+`data/` is inside the workspace and therefore already visible in the container.
+Only when data must live on bulk storage do you set `RESEARCH_DATA_DIR` and
+uncomment the override mount — see `data/README.md`.
 
 ## Scope discipline
 

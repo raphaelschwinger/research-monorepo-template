@@ -77,6 +77,11 @@ echo
 STUDY_SLUG=$(ask "First study: directory name under code/studies/" "$(slugify "$PROJECT_NAME")")
 
 echo
+echo "  The dev container (CUDA + uv, GPU passthrough) is a git submodule of"
+echo "  github.com/raphaelschwinger/cuda-python-devcontainer."
+KEEP_DEVCONTAINER=$(ask "Keep the dev container? [y/n]" "y")
+
+echo
 VENDOR_URL=$(ask_optional "Vendor an upstream ML template? git URL, or blank to skip")
 VENDOR_NAME=""
 if [ -n "$VENDOR_URL" ]; then
@@ -91,6 +96,10 @@ echo "  project      $PROJECT_NAME"
 echo "  author       $AUTHOR_NAME <$AUTHOR_EMAIL>, $AFFILIATION"
 echo "  paper        docs/$PAPER_SLUG   \"$PAPER_TITLE\"${VENUE:+  ($VENUE)}"
 echo "  template     $PAPER_TEMPLATE"
+case "$KEEP_DEVCONTAINER" in
+  [yY]*) echo "  devcontainer .devcontainer/ (submodule)" ;;
+  *)     echo "  devcontainer removed" ;;
+esac
 echo "  study        code/studies/$STUDY_SLUG"
 [ -n "$VENDOR_URL" ] && echo "  vendor       code/vendor/$VENDOR_NAME  <- $VENDOR_URL ($VENDOR_REF)"
 echo
@@ -169,6 +178,28 @@ sed_i "s|^- \*\*Template:\*\* \`.*\`|- **Template:** \`$PAPER_TEMPLATE\`|" \
 # --- project README ----------------------------------------------------------
 sed_i -e "1s|^# .*|# $PROJECT_NAME|" README.md
 
+# --- dev container -----------------------------------------------------------
+case "$KEEP_DEVCONTAINER" in
+  [yY]*)
+    echo
+    echo "fetching the dev container submodule ..."
+    git submodule update --init --recursive || \
+      echo "  warning: could not fetch .devcontainer/base — run 'make devcontainer-init' later"
+    # Name the container after the project rather than the template.
+    sed_i "s|\"name\": \"research-monorepo\"|\"name\": \"$(slugify "$PROJECT_NAME")\"|" \
+      .devcontainer/devcontainer.json 2>/dev/null || true
+    ;;
+  *)
+    echo
+    echo "removing the dev container ..."
+    git submodule deinit -f .devcontainer/base >/dev/null 2>&1 || true
+    git rm -rq --cached .devcontainer/base >/dev/null 2>&1 || true
+    rm -rf .devcontainer .git/modules/.devcontainer
+    # .gitmodules only ever held this one entry.
+    rm -f .gitmodules
+    ;;
+esac
+
 # --- vendor upstream ---------------------------------------------------------
 if [ -n "$VENDOR_URL" ]; then
   echo
@@ -213,6 +244,8 @@ Done.
 Write in docs/$PAPER_SLUG/: metadata.tex, abstract.tex, text.tex.
 main.tex is generated from the '$PAPER_TEMPLATE' template — switch it with
   make set-template PAPER=$PAPER_SLUG TEMPLATE=<name>     (make templates to list)
+
+Datasets and checkpoints go in data/ — gitignored, see data/README.md.
 
 Next:
   make all                   results -> figures -> paper

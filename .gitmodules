@@ -1,0 +1,3 @@
+[submodule ".devcontainer/base"]
+	path = .devcontainer/base
+	url = https://github.com/raphaelschwinger/cuda-python-devcontainer.git
