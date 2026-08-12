@@ -106,6 +106,50 @@ echo
 read -r -p "Proceed? [y/N] " confirm
 case "$confirm" in [yY]*) ;; *) echo "aborted"; exit 1 ;; esac
 
+# --- merge driver -------------------------------------------------------------
+# .gitattributes marks the generated files under docs/ as `merge=ours`, but that
+# attribute does nothing until a driver by that name exists. Without this, an
+# Overleaf or template merge silently three-way-merges files that are supposed
+# to be regenerated. It is per-clone config, so it cannot be committed.
+git config merge.ours.driver true
+
+# --- link the template history -----------------------------------------------
+# "Use this template" copies a tree, not a history: this repository shares no
+# commit with the template, so a later `git merge template/main` would refuse as
+# unrelated. Record the merge base now, while the tree is still pristine and
+# identical to the template — an `ours` merge that changes not one file and
+# exists purely so the two histories become relatable. See tools/template_sync.py.
+TEMPLATE_URL=$(sed -n 's/^upstream: *//p' .template-upstream.yml 2>/dev/null | head -1)
+TEMPLATE_BRANCH=$(sed -n 's/^branch: *//p' .template-upstream.yml 2>/dev/null | head -1)
+TEMPLATE_BRANCH=${TEMPLATE_BRANCH:-main}
+
+if [ -n "$TEMPLATE_URL" ]; then
+  echo
+  echo "linking template history ($TEMPLATE_URL) ..."
+  if [ -z "$(git log --oneline -1 2>/dev/null)" ]; then
+    git add -A && git commit -qm "Initial commit from research monorepo template"
+  fi
+  git remote remove template >/dev/null 2>&1 || true
+  if git remote add template "$TEMPLATE_URL" &&
+     git fetch -q template "$TEMPLATE_BRANCH" 2>/dev/null; then
+    TEMPLATE_BASE=$(git rev-parse "template/$TEMPLATE_BRANCH")
+    git merge -s ours --no-commit --allow-unrelated-histories -q "$TEMPLATE_BASE"
+    git commit -q --no-verify -m "Link template history at ${TEMPLATE_BASE:0:12}
+
+Establishes the merge base between this project and the template it
+was generated from. Changes no files. See README.md, 'Staying in sync
+with upstreams'.
+
+template-upstream: $TEMPLATE_URL
+template-commit: $TEMPLATE_BASE"
+    git update-ref refs/template/base "$TEMPLATE_BASE"
+    echo "  linked at ${TEMPLATE_BASE:0:12} — 'make template-update' works from here on"
+  else
+    echo "  warning: could not reach the template. Link it later with:"
+    echo "             make template-link REF=<the template commit you copied>"
+  fi
+fi
+
 # --- rename the example document --------------------------------------------
 if [ "$PAPER_SLUG" != "paper-example" ]; then
   git mv docs/paper-example "docs/$PAPER_SLUG" 2>/dev/null || mv docs/paper-example "docs/$PAPER_SLUG"
@@ -127,7 +171,9 @@ for f in $FILES; do
   case "$f" in
     # tools/templates/ is the source of every document's main.tex; substituting
     # the example's names into it would leak this project into future documents.
+    # .template-upstream.yml points at the template and must keep doing so.
     bootstrap.sh|*.pdf|*.png|*.parquet|uv.lock|code/vendor/*|tools/templates/*) continue ;;
+    .template-upstream.yml) continue ;;
   esac
   [ -f "$f" ] || continue
 
@@ -208,8 +254,16 @@ if [ -n "$VENDOR_URL" ]; then
     echo "  (git subtree needs at least one commit; committing the template first)"
     git add -A && git commit -qm "Initial commit from research monorepo template"
   fi
-  rmdir code/vendor 2>/dev/null || true
-  git subtree add --prefix="code/vendor/$VENDOR_NAME" "$VENDOR_URL" "$VENDOR_REF" --squash
+  # Deliberately not --squash: squashing collapses upstream history into one
+  # opaque commit, which is exactly the ancestry `make vendor-push` needs to
+  # send a fix back. Undoing that choice later means rewriting history.
+  git subtree add --prefix="code/vendor/$VENDOR_NAME" "$VENDOR_URL" "$VENDOR_REF"
+  sed_i '/^# Nothing is vendored yet/d' code/vendor/vendors.yml
+  cat >> code/vendor/vendors.yml <<EOF
+$VENDOR_NAME:
+  url: $VENDOR_URL
+  ref: $VENDOR_REF
+EOF
 fi
 
 # --- regenerate and verify ---------------------------------------------------
@@ -254,6 +308,11 @@ Next:
 
 To connect the paper to Overleaf, fill in docs/$PAPER_SLUG/.overleaf.yml,
 then run: make sync-paper PAPER=$PAPER_SLUG
+
+This project stays connected to the template it came from:
+  make template-update       pull in template improvements
+  make template-contribute   send a fix back as a PR
+See README.md, "Staying in sync with upstreams".
 
 This script has deleted itself; commit the result when you are happy with it.
 EOF

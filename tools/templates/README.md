@@ -53,7 +53,9 @@ add welds `text.tex` to a single template again.
    `make check-generated`.
 4. Load `researchcommon`, `natbib`, and the acronym block in the documented
    order (glossaries-extra before hyperref).
-5. Add a `README.md` recording provenance and licence for anything vendored.
+5. Add a `README.md` recording provenance and licence for anything vendored —
+   including the **upstream commit it was taken from**, so a later refresh is a
+   reviewable diff rather than a leap. See `arxiv-kourgeorge/README.md`.
 
 ## Author blocks
 

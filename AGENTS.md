@@ -25,6 +25,7 @@ tools/                  bib materialization, Overleaf sync, staleness checks
 tools/templates/        LaTeX document templates
 data/                   datasets, checkpoints, downloads — gitignored
 .devcontainer/          CUDA + uv dev container; base/ is a git submodule
+.template-upstream.yml  the template this project was generated from
 ```
 
 ## The generated-file contract
@@ -44,6 +45,9 @@ This is the most important thing to understand before editing anything.
 | `code/studies/*/results/*.parquet` | generated, **committed** | no — regenerate with `make results` |
 | `figures/*.drawio` | source | yes |
 | `figures/*.drawio.{svg,png,pdf}` | generated, **committed** | no — regenerate with `make drawio` |
+| `code/vendor/<name>/**` | upstream, **committed** | no — see "Upstreams" |
+| `code/vendor/vendors.yml` | registry | **no** — written by `make vendor-add` |
+| `.template-upstream.yml` | **source** | yes — the one place the template URL lives |
 
 The copies exist because Overleaf compiles `docs/<document>/` in isolation: it
 cannot see the repository root and cannot run shell commands. Everything the
@@ -211,6 +215,35 @@ pull never corrupts them. Bib entries a coauthor added are recovered by
 `tools/bib_absorb.py` (run automatically by `make pull-paper`), never by git's
 merge machinery.
 
+## Upstreams
+
+Besides Overleaf, three things here come from another repository, and all three
+are **two-way**. Human-facing detail is in `README.md`, "Staying in sync with
+upstreams".
+
+| Upstream | In | Out | Config |
+|---|---|---|---|
+| the template this project was generated from | `make template-update` | `make template-contribute` | `.template-upstream.yml` |
+| `code/vendor/<name>` | `make vendor-update NAME=` | `make vendor-push NAME=` | `code/vendor/vendors.yml` |
+| `.devcontainer/base` | `make devcontainer-update` | `make devcontainer-contribute` | `.gitmodules` |
+
+Rules that keep these paths working:
+
+- **Never add `--squash` to a `git subtree` command.** It collapses the ancestry
+  that `subtree split` needs, so it silently converts a two-way sync into a
+  one-way copy. `tools/sync_paper.py` and `tools/vendor.py` both avoid it
+  deliberately; the comments there say why.
+- **A commit destined for an upstream must touch only that upstream's files.**
+  `make vendor-push` splits by prefix and `make template-contribute` cherry-picks
+  whole commits, so a commit that mixes a vendored fix with a change to
+  `code/src/research/` cannot be sent anywhere. Split it first.
+- **`refs/template/base` and the `Link template history at …` commit are
+  bookkeeping. Do not delete them** — they are the merge base that makes
+  `template-update` an ordinary three-way merge instead of an unrelated-histories
+  conflict on every file. Same role as the `Add 'docs/<doc>/' …` marker above.
+- The `merge=ours` entries in `.gitattributes` need `git config
+  merge.ours.driver true` in each clone. `bootstrap.sh` sets it.
+
 ## Experiment code
 
 - Everything is configured through Hydra. Read from the config, never from
@@ -226,8 +259,12 @@ merge machinery.
   aggregated table** to `code/studies/<name>/results/`. Checkpoints, W&B output
   and datasets never enter git.
 - `code/vendor/` holds upstream templates vendored via `git subtree`. It is
-  excluded from linting and is **not yours to edit** — changes there are lost on
-  the next `make vendor-update`. Layer your own code in `code/src/research/`.
+  excluded from linting and is **not yours to edit for this project's sake** —
+  such changes are lost on the next `make vendor-update` and turn every later one
+  into a conflict. Layer your own code in `code/src/research/`. The one exception
+  is a fix that genuinely belongs upstream: commit it **alone**, touching nothing
+  outside `code/vendor/<name>/`, and send it with `make vendor-push`. See
+  "Upstreams".
 
 ## Data
 
@@ -254,9 +291,12 @@ make devcontainer-init      # after cloning: fetch the submodule
 make devcontainer-update    # move to the latest upstream commit, then commit the bump
 ```
 
-**Do not edit anything under `.devcontainer/base/`** — it is upstream and shared
-across projects, so changes are lost on the next update. Project-specific
-settings go in `.devcontainer/devcontainer.json`, which layers on top of it.
+**Do not edit anything under `.devcontainer/base/` on the pinned commit** — it is
+upstream and shared across projects, so changes there are lost on the next
+update. Project-specific settings go in `.devcontainer/devcontainer.json`, which
+layers on top of it. To change the container itself, work on a branch of the
+upstream repository via `make devcontainer-contribute BRANCH=<name>` and re-pin
+once it merges. See "Upstreams".
 
 `data/` is inside the workspace and therefore already visible in the container.
 Only when data must live on bulk storage do you set `RESEARCH_DATA_DIR` and

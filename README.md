@@ -37,8 +37,10 @@ cd my-project
 ./bootstrap.sh          # names your project, renames the example, self-destructs
 ```
 
-`bootstrap.sh` fetches the dev container submodule for you. On a clone that
-skipped submodules, run `make devcontainer-init`.
+`bootstrap.sh` fetches the dev container submodule for you and wires up a
+`template` remote, so this project can keep pulling improvements from the
+template it came from — see [below](#staying-in-sync-with-upstreams). On a clone
+that skipped submodules, run `make devcontainer-init`.
 
 Then:
 
@@ -122,6 +124,15 @@ habits are what keep `text.tex` compiling under all four.
 
 Python 3.12. One `uv.lock` covers the whole repository.
 
+`.gitattributes` marks the generated files under `docs/` as `merge=ours`, which
+only takes effect once a driver by that name exists. `bootstrap.sh` sets it; on a
+clone that skipped bootstrap, set it once — it is per-clone config and cannot be
+committed:
+
+```bash
+git config merge.ours.driver true
+```
+
 ## Dev container and data
 
 `.devcontainer/base` is a git submodule of
@@ -134,6 +145,9 @@ that, never anything under `base/`.
 make devcontainer-init      # fetch the submodule (bootstrap does this for you)
 make devcontainer-update    # bump to the latest upstream, then commit the change
 ```
+
+To fix something *in* the container rather than around it, see
+[Staying in sync with upstreams](#staying-in-sync-with-upstreams).
 
 **Datasets, checkpoints and downloads go in `data/`.** Its contents are
 gitignored; only `data/README.md` is tracked so the directory always exists.
@@ -167,6 +181,10 @@ never a hardcoded path, since Hydra changes the working directory at runtime.
 | Push to Overleaf | `make sync-paper` |
 | Pull coauthor changes | `make pull-paper` |
 | Vendor an upstream ML template | `make vendor-add NAME=x URL=git@...` |
+| Refresh a vendored template | `make vendor-update NAME=x` |
+| Send a vendored-tree fix upstream | `make vendor-push NAME=x BRANCH=fix-y` |
+| Pull improvements from the template | `make template-update` |
+| Send a fix back to the template | `make template-contribute BRANCH=fix-x COMMITS="<sha>"` |
 
 ## Setting up Overleaf
 
@@ -178,6 +196,119 @@ never a hardcoded path, since Hydra changes the working directory at runtime.
 From then on, `make sync-paper` pushes and `make pull-paper` pulls. Overleaf's
 GitHub integration creates dated branches on the satellite — merge those into its
 `main` before pulling.
+
+## Staying in sync with upstreams
+
+Four things in this repository come from somewhere else, and none of them is a
+one-way copy. Each can be refreshed, and each can take a fix back:
+
+| Upstream | Pull updates in | Send a fix back |
+|---|---|---|
+| the template this project came from | `make template-update` | `make template-contribute BRANCH=… COMMITS=…` |
+| `code/vendor/<name>` — vendored ML template | `make vendor-update NAME=…` | `make vendor-push NAME=… BRANCH=…` |
+| `.devcontainer/base` — the dev container | `make devcontainer-update` | `make devcontainer-contribute BRANCH=…` |
+| `tools/templates/*/arxiv.sty` — a LaTeX style | `curl` a pinned commit | a PR to the style's own repository |
+
+The first three are real git histories, not snapshots. That is the whole design:
+a fork you cannot merge back from is a fork you stop updating.
+
+### The template this project came from
+
+GitHub's "Use this template" copies a tree, **not a history** — so a generated
+project shares no commit with the template and `git merge` refuses as unrelated.
+`bootstrap.sh` closes that gap on the way through: it adds a `template` remote
+from `.template-upstream.yml` and records a merge base with an `ours` merge that
+changes not one file. From then on:
+
+```bash
+make template-update    # merge template improvements made since your copy
+```
+
+It is an ordinary three-way merge carrying only what came after your link point.
+**Expect conflicts in the handful of files `bootstrap.sh` rewrote for you** — the
+README title, the `STUDY` default in the Makefile, the renamed example document
+and study. Keep your version in those. The substance of a template update lands
+in `tools/`, `Makefile`, `figures/tools/` and `.github/`, which bootstrap does
+not touch. To take one fix rather than everything, cherry-pick instead:
+
+```bash
+git fetch template && git log --oneline HEAD..template/main
+git cherry-pick -x <commit>
+```
+
+Going the other way, your commits cannot be pushed to the template directly —
+they carry your paper. `template-contribute` branches off the template tip and
+replays only the commits you name onto it:
+
+```bash
+make template-contribute BRANCH=fix-latexmk COMMITS="a1b2c3d"
+```
+
+It prints the `gh repo fork` / `git push` / `gh pr create` lines to finish with.
+Keep such a commit **generic and self-contained** — a fix to `tools/`, a Makefile
+target, a template preamble — and it will apply cleanly upstream.
+
+On a project that was bootstrapped before any of this existed, link it once by
+naming the template commit you originally copied:
+
+```bash
+make template-link REF=<commit>     # git log --oneline template/main to find it
+```
+
+Without `REF` it links at the current tip, which silently writes off every
+improvement made before today — the command says so and asks first.
+
+### Vendored ML templates
+
+`code/vendor/<name>/` holds an upstream repository as a git **subtree**: its
+files sit in this tree, so they import normally and join the uv workspace, while
+staying a real mergeable history. `code/vendor/vendors.yml` records where each
+one came from, so refreshing needs only the name:
+
+```bash
+make vendor-add NAME=lightning-hydra URL=https://github.com/<org>/<repo>.git
+make vendor-update NAME=lightning-hydra
+```
+
+Neither uses `--squash`. Squashing looks tidier and quietly forecloses the return
+path: the ancestry it discards is exactly what `git subtree split` needs to
+produce a patch series. To send a fix back, commit it **alone** — one commit
+touching nothing outside `code/vendor/<name>/` — then:
+
+```bash
+make vendor-push NAME=lightning-hydra BRANCH=fix-seed
+```
+
+You will not have write access to someone else's template, so the command prints
+the fork-and-PR variant for that case. The standing rule still holds for
+everything else: **do not edit vendored trees for project-specific reasons.**
+Those edits are lost on the next update and turn every later one into a conflict.
+Layer your own code in `code/src/research/`.
+
+### The dev container
+
+`.devcontainer/base` is a submodule, so contributing back means working inside
+it, on a branch, and then re-pinning:
+
+```bash
+make devcontainer-contribute BRANCH=fix-cuda-12-8
+# edit under .devcontainer/base/, commit and push there, open the PR
+make devcontainer-update     # after it merges, pin the new commit
+git add .devcontainer/base && git commit
+```
+
+The submodule is cloned over HTTPS so a fresh clone needs no keys; that also
+means it cannot push. `devcontainer-contribute` sets an SSH **push** URL and
+leaves the fetch URL alone, which is the whole reason it exists as a target.
+
+### LaTeX styles
+
+`arxiv.sty` under `tools/templates/arxiv-kourgeorge/` is vendored verbatim from
+[kourgeorge/arxiv-style](https://github.com/kourgeorge/arxiv-style) at a pinned
+commit recorded in that directory's `README.md`; refreshing it is a `curl` and a
+reviewable diff. It has no automated return path — a fix there is an ordinary
+GitHub PR to that repository. `arxiv-custom.sty` is deliberately **ours**, a
+patched fork that goes nowhere upstream; edit it in place.
 
 ## Conventions
 

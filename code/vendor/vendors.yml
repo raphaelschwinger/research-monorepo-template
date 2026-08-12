@@ -1,0 +1,7 @@
+# Vendored upstream subtrees under code/vendor/.
+#
+# Written by tools/vendor.py. Recording the URL here rather than retyping it
+# means `make vendor-update` and `make vendor-push` need only NAME=, and that
+# a fresh clone knows where each vendored tree came from.
+#
+# Nothing is vendored yet — see code/vendor/README.md.

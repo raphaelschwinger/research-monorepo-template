@@ -40,13 +40,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _common import (
+    ensure_remote,
     git,
     read_document_template,
     read_template,
+    read_yaml,
     rel,
     repo_root,
+    require_clean_tree,
     root_bib,
-    working_tree_is_clean,
 )
 
 OVERLEAF_CONFIG = ".overleaf.yml"
@@ -72,14 +74,7 @@ def read_overleaf_config(paper: Path) -> dict:
             f"then link that repo to your Overleaf project via Overleaf's GitHub "
             f"integration. See AGENTS.md, 'Overleaf sync'."
         )
-    try:
-        import yaml
-    except ModuleNotFoundError:  # pragma: no cover - depends on environment
-        raise SystemExit(
-            "error: pyyaml is not installed. Run this as `uv run python tools/sync_paper.py`."
-        ) from None
-
-    config = yaml.safe_load(path.read_text()) or {}
+    config = read_yaml(path)
     if not config.get("satellite"):
         raise SystemExit(f"error: {rel(path)} has no `satellite:` remote URL")
     config.setdefault("branch", "main")
@@ -119,18 +114,6 @@ def materialize(paper: Path, root: Path) -> list[str]:
             _copy_if_changed(source, paper / source.name, root, changed)
 
     return changed
-
-
-def ensure_remote(name: str, url: str, root: Path) -> None:
-    existing = git("remote", cwd=root).splitlines()
-    if name not in existing:
-        git("remote", "add", name, url, cwd=root)
-        print(f"added git remote '{name}' -> {url}")
-        return
-    current = git("remote", "get-url", name, cwd=root)
-    if current != url:
-        git("remote", "set-url", name, url, cwd=root)
-        print(f"updated git remote '{name}': {current} -> {url}")
 
 
 def remote_name(paper: Path) -> str:
@@ -217,12 +200,7 @@ def cmd_push(args, root: Path) -> int:
             + "\n\nReview and commit them, then run the push again."
         )
 
-    if not working_tree_is_clean(root):
-        raise SystemExit(
-            "error: working tree is dirty. `git subtree push` publishes committed "
-            "history only, so an unclean tree means you would push something other "
-            "than what you are looking at. Commit or stash first."
-        )
+    require_clean_tree(root, "`git subtree push`")
 
     prefix = rel(paper, root)
     remote = remote_name(paper)
@@ -256,8 +234,7 @@ def cmd_pull(args, root: Path) -> int:
     paper = resolve_paper(args.paper, root)
     config = read_overleaf_config(paper)
 
-    if not working_tree_is_clean(root):
-        raise SystemExit("error: working tree is dirty; commit or stash before pulling.")
+    require_clean_tree(root, "`git subtree pull`")
 
     prefix = rel(paper, root)
     remote = remote_name(paper)

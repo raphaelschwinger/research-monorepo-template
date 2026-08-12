@@ -135,6 +135,13 @@ def write_document_template(paper: Path, name: str, main_tex_sha256: str) -> Non
     )
 
 
+def read_yaml(path: Path) -> dict:
+    """Parse a YAML mapping, tolerating an empty or absent file."""
+    if not path.is_file():
+        return {}
+    return _yaml().safe_load(path.read_text()) or {}
+
+
 def git(*args: str, cwd: Path | None = None, check: bool = True) -> str:
     result = subprocess.run(
         ["git", *args],
@@ -151,6 +158,39 @@ def git(*args: str, cwd: Path | None = None, check: bool = True) -> str:
 
 def working_tree_is_clean(root: Path | None = None) -> bool:
     return git("status", "--porcelain", cwd=root) == ""
+
+
+def ensure_remote(name: str, url: str, root: Path | None = None) -> None:
+    """Create the named git remote, or point an existing one at `url`.
+
+    Shared by every sync path in this directory: the Overleaf satellite, the
+    upstream template and the vendored subtrees each address their counterpart
+    through a remote named after it, so the URL lives in one tracked config file
+    rather than in the shell history of whoever last ran the command.
+    """
+    root = root or repo_root()
+    if name not in git("remote", cwd=root).splitlines():
+        git("remote", "add", name, url, cwd=root)
+        print(f"added git remote '{name}' -> {url}")
+        return
+    current = git("remote", "get-url", name, cwd=root)
+    if current != url:
+        git("remote", "set-url", name, url, cwd=root)
+        print(f"updated git remote '{name}': {current} -> {url}")
+
+
+def require_clean_tree(root: Path, action: str) -> None:
+    """Refuse to run a sync against a dirty working tree.
+
+    Every sync command here moves *committed* history, so an unclean tree means
+    the thing you are looking at is not the thing that would move.
+    """
+    if not working_tree_is_clean(root):
+        raise SystemExit(
+            f"error: working tree is dirty. {action} moves committed history only, so "
+            f"an unclean tree means the result would not match what you are looking at. "
+            f"Commit or stash first."
+        )
 
 
 class Reporter:

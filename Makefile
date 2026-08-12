@@ -23,8 +23,9 @@ FIGURE_SCRIPTS := $(wildcard code/studies/*/figures/*.py)
 .PHONY: help all setup results plots drawio figures check-figures sync-bib \
         bib-absorb check-generated paper papers watch notes clean clean-all \
         lint format test check sync-paper pull-paper arxiv wordcount diff \
-        vendor-add vendor-update templates set-template new-paper \
-        devcontainer-init devcontainer-update
+        vendor-add vendor-update vendor-push templates set-template new-paper \
+        template-link template-update template-contribute \
+        devcontainer-init devcontainer-update devcontainer-contribute
 
 # --- meta --------------------------------------------------------------------
 
@@ -32,7 +33,7 @@ help:  ## show this help
 	@echo "Research monorepo — targets (PAPER=$(PAPER), STUDY=$(STUDY))"
 	@echo
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-23s\033[0m %s\n", $$1, $$2}'
 	@echo
 	@echo "Documents: $(DOCS)"
 
@@ -166,16 +167,35 @@ sync-paper: check-generated  ## push docs/$(PAPER) to its Overleaf satellite rep
 pull-paper:  ## pull coauthor changes back from the Overleaf satellite repo
 	$(PYTHON) tools/sync_paper.py pull --paper $(PAPER)
 
+# --- upstream template --------------------------------------------------------
+#
+# This project was generated from a template repository. "Use this template"
+# copies a tree and not a history, so the link has to be made explicitly before
+# any of this works — see tools/template_sync.py.
+
+template-link:  ## establish the template merge base (once): make template-link [REF=<commit>]
+	$(PYTHON) tools/template_sync.py link $(if $(REF),--ref $(REF),)
+
+template-update:  ## merge improvements made in the upstream template into this project
+	$(PYTHON) tools/template_sync.py update
+
+template-contribute:  ## send a fix back: make template-contribute BRANCH=fix-x COMMITS="<sha>..."
+	@test -n "$(BRANCH)" -a -n "$(COMMITS)" || { echo 'usage: make template-contribute BRANCH=<name> COMMITS="<sha> [<sha>...]"'; exit 1; }
+	$(PYTHON) tools/template_sync.py contribute --branch $(BRANCH) $(COMMITS)
+
 # --- vendored upstream template ----------------------------------------------
 
-vendor-add:  ## vendor an upstream ML template: make vendor-add NAME=x URL=git@...
+vendor-add:  ## vendor an upstream ML template: make vendor-add NAME=x URL=git@... [REF=main]
 	@test -n "$(NAME)" -a -n "$(URL)" || { echo "usage: make vendor-add NAME=<dir> URL=<git-url> [REF=main]"; exit 1; }
-	git subtree add --prefix=code/vendor/$(NAME) $(URL) $(or $(REF),main) --squash
-	@echo "vendored into code/vendor/$(NAME); it is now a uv workspace member — run: uv sync"
+	$(PYTHON) tools/vendor.py add --name $(NAME) --url $(URL) --ref $(or $(REF),main)
 
-vendor-update:  ## pull upstream changes: make vendor-update NAME=x URL=git@...
-	@test -n "$(NAME)" -a -n "$(URL)" || { echo "usage: make vendor-update NAME=<dir> URL=<git-url> [REF=main]"; exit 1; }
-	git subtree pull --prefix=code/vendor/$(NAME) $(URL) $(or $(REF),main) --squash
+vendor-update:  ## pull upstream changes: make vendor-update NAME=x  (URL comes from vendors.yml)
+	@test -n "$(NAME)" || { echo "usage: make vendor-update NAME=<dir> [REF=<branch>]"; exit 1; }
+	$(PYTHON) tools/vendor.py update --name $(NAME) $(if $(REF),--ref $(REF),)
+
+vendor-push:  ## send a vendored-tree fix back: make vendor-push NAME=x BRANCH=fix-y [URL=<fork>]
+	@test -n "$(NAME)" -a -n "$(BRANCH)" || { echo "usage: make vendor-push NAME=<dir> BRANCH=<branch> [URL=<fork-url>]"; exit 1; }
+	$(PYTHON) tools/vendor.py push --name $(NAME) --branch $(BRANCH) $(if $(URL),--url $(URL),)
 
 # --- dev container ------------------------------------------------------------
 
@@ -187,6 +207,34 @@ devcontainer-update:  ## update .devcontainer/base to the latest upstream commit
 	git submodule update --remote .devcontainer/base
 	@git -C .devcontainer/base log --oneline -1
 	@echo "commit .devcontainer/base to pin the new revision"
+
+# The submodule is cloned over HTTPS so that a fresh clone needs no keys — but
+# HTTPS cannot push without a credential helper, which is why contributing back
+# has always been more awkward than it looks. Swapping in an SSH *push* URL
+# leaves the fetch URL alone, so cloning stays keyless.
+devcontainer-contribute:  ## start a fix for the upstream dev container: make devcontainer-contribute BRANCH=fix-x
+	@test -n "$(BRANCH)" || { echo "usage: make devcontainer-contribute BRANCH=<name>"; exit 1; }
+	@test -e .devcontainer/base/.git || { \
+	  echo "error: .devcontainer/base is not checked out — run: make devcontainer-init"; exit 1; }
+	@url=$$(git -C .devcontainer/base remote get-url origin); \
+	  slug=$${url#https://github.com/}; slug=$${slug#git@github.com:}; slug=$${slug%.git}; \
+	  case "$$url" in \
+	    https://github.com/*) \
+	      git -C .devcontainer/base remote set-url --push origin "git@github.com:$$slug.git"; \
+	      echo "push URL set to git@github.com:$$slug.git" ;; \
+	    *) echo "push URL is already non-HTTPS: $$url" ;; \
+	  esac; \
+	  git -C .devcontainer/base checkout -b $(BRANCH); \
+	  echo; \
+	  echo "You are now on a branch of the upstream repository rather than on the"; \
+	  echo "pinned commit, so editing .devcontainer/base/ is fine. When it works:"; \
+	  echo; \
+	  echo "  git -C .devcontainer/base commit -am 'your message'"; \
+	  echo "  git -C .devcontainer/base push origin $(BRANCH)"; \
+	  echo "  gh pr create --repo $$slug --head $(BRANCH)"; \
+	  echo; \
+	  echo "Once it is merged upstream, come back and pin the result:"; \
+	  echo "  make devcontainer-update && git add .devcontainer/base && git commit"
 
 # --- quality -----------------------------------------------------------------
 

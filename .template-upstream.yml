@@ -1,0 +1,13 @@
+# Where this project's scaffolding came from, and where fixes to it go back.
+#
+# `bootstrap.sh` fills this in from the template's own origin URL and then
+# establishes the merge base, so a generated project is wired up from day one.
+# In the template repository itself it points at the template, which is
+# harmless: `make template-update` finds nothing to merge.
+#
+#   make template-update                          pull template improvements in
+#   make template-contribute BRANCH=fix-x COMMITS=<sha>    send a fix back
+#
+# See README.md, "Staying in sync with upstreams".
+upstream: https://github.com/raphaelschwinger/research-monorepo-template.git
+branch: main
