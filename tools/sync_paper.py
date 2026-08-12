@@ -39,7 +39,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _common import git, rel, repo_root, root_bib, working_tree_is_clean
+from _common import (
+    git,
+    read_document_template,
+    read_template,
+    rel,
+    repo_root,
+    root_bib,
+    working_tree_is_clean,
+)
 
 OVERLEAF_CONFIG = ".overleaf.yml"
 
@@ -78,15 +86,37 @@ def read_overleaf_config(paper: Path) -> dict:
     return config
 
 
-def materialize(paper: Path, root: Path) -> list[str]:
-    """Copy the sources of truth into the paper directory. Returns changed files."""
-    changed = []
-
-    source = root_bib(root)
-    target = paper / "references.bib"
+def _copy_if_changed(source: Path, target: Path, root: Path, changed: list[str]) -> None:
     if not target.is_file() or target.read_bytes() != source.read_bytes():
         shutil.copyfile(source, target)
         changed.append(rel(target, root))
+
+
+def materialize(paper: Path, root: Path) -> list[str]:
+    """Copy the sources of truth into the paper directory. Returns changed files.
+
+    Two kinds of generated file land here, for the same reason: Overleaf
+    compiles the document directory in isolation, so anything the compiler needs
+    must sit beside main.tex.
+
+      * `references.bib` — a verbatim copy of the root bibliography.
+      * template assets — `researchcommon.sty`, and a vendored `arxiv*.sty` or
+        `orcid.pdf` when the document's template calls for them.
+    """
+    changed: list[str] = []
+
+    _copy_if_changed(root_bib(root), paper / "references.bib", root, changed)
+
+    document = read_document_template(paper)
+    if document.get("template"):
+        template = read_template(document["template"], root)
+        for source in template["asset_paths"]:
+            if not source.is_file():
+                raise SystemExit(
+                    f"error: template '{template['name']}' lists asset {rel(source, root)}, "
+                    f"which does not exist"
+                )
+            _copy_if_changed(source, paper / source.name, root, changed)
 
     return changed
 

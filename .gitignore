@@ -35,9 +35,14 @@ __pycache__/
 # Raw runs, checkpoints and logs never enter git. Only the *aggregated*
 # results under code/studies/*/results/ are tracked (see .gitattributes and
 # AGENTS.md "Generated-file contract").
-logs/
+#
+# `/logs/` and `/data/` are ANCHORED with a leading slash on purpose: these are
+# the repo-root runtime directories from code/configs/paths/. Unanchored, they
+# would also match source packages such as code/src/research/data/, silently
+# leaving them out of the repository.
+/logs/
+/data/
 outputs/
-data/
 wandb/
 multirun/
 
@@ -48,6 +53,10 @@ artifacts/
 .DS_Store
 *.swp
 *~
+
+# Backup written by `make set-template ... FORCE=1` before it overwrites a
+# hand-edited main.tex. Re-apply what you need, then delete it.
+*.tex.bak
 
 # --- Deliberately NOT ignored -----------------------------------------------
 # Do not add patterns for these; they are tracked build outputs:

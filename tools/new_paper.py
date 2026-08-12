@@ -6,11 +6,14 @@ several (a conference paper, its journal extension, a thesis chapter) sharing
 one bibliography.
 
     uv run python tools/new_paper.py paper-neurips26 --title "Some Title"
-    uv run python tools/new_paper.py thesis --class report --title "..."
+    uv run python tools/new_paper.py thesis --template arxiv-custom --title "..."
+    uv run python tools/set_template.py --list      # what templates exist
 
-Creates the directory with `main.tex`, `acronyms.tex`, `.latexmkrc`,
-`.overleaf.yml`, `AGENTS.md` and a materialized `references.bib`, then tells you
-what to do next. It never touches an existing directory.
+Creates the directory with the prose files you own (`metadata.tex`,
+`abstract.tex`, `text.tex`, `acronyms.tex`), the generated `main.tex` for the
+chosen template, the materialized `references.bib` and style assets, plus
+`.latexmkrc`, `.overleaf.yml` and `AGENTS.md`. Never touches an existing
+directory.
 """
 
 from __future__ import annotations
@@ -21,7 +24,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _common import repo_root, root_bib
+import set_template
+from _common import list_templates, repo_root, root_bib
+
+DEFAULT_TEMPLATE = "ieee-conference"
 
 LATEXMKRC = """\
 # latexmk configuration for this document. Everything is set explicitly so a
@@ -38,7 +44,7 @@ $bibtex_use = 2;
 """
 
 OVERLEAF_YML = """\
-# Overleaf sync configuration. See AGENTS.md, "Overleaf sync".
+# Overleaf sync configuration. See ../../AGENTS.md, "Overleaf sync".
 #
 #   1. gh repo create <you>/<repo> --private
 #   2. set `satellite` below to its SSH URL
@@ -58,6 +64,67 @@ ACRONYMS = """\
 % \\newacronym{rl}{RL}{reinforcement learning}
 """
 
+METADATA = """\
+%% Document metadata — title, authors, keywords.
+%%
+%% THIS FILE IS YOURS. It is template-agnostic: `make set-template` rewrites
+%% main.tex but never touches this file, so switching between IEEE and arXiv
+%% formats keeps your title and author list.
+%%
+%% Each template composes these macros into its own author block. Adding an
+%% author means uncommenting the macros below AND adding one line to main.tex —
+%% see tools/templates/README.md, "Author blocks".
+
+\\newcommand{{\\PaperTitle}}{{{title}}}
+
+%% Running head. Keep it short — it has to fit across the page.
+\\newcommand{{\\PaperShortTitle}}{{{short_title}}}
+
+%% Comma-separated. Used for \\IEEEkeywords and arxiv.sty's \\keywords.
+\\newcommand{{\\PaperKeywords}}{{}}
+
+%% PDF subject line — arXiv categories work well here, e.g. cs.LG, cs.AI.
+\\newcommand{{\\PaperSubject}}{{}}
+
+%% Flat author list for the PDF metadata.
+\\newcommand{{\\PaperAuthorList}}{{Author Name}}
+
+%% --- Authors ----------------------------------------------------------------
+\\newcommand{{\\AuthorOneName}}{{Author Name}}
+\\newcommand{{\\AuthorOneAffil}}{{Institution}}
+\\newcommand{{\\AuthorOneEmail}}{{author@example.org}}
+\\newcommand{{\\AuthorOneOrcid}}{{https://orcid.org/0000-0000-0000-0000}}
+
+% \\newcommand{{\\AuthorTwoName}}{{Second Author}}
+% \\newcommand{{\\AuthorTwoAffil}}{{Institution}}
+% \\newcommand{{\\AuthorTwoEmail}}{{second@example.org}}
+% \\newcommand{{\\AuthorTwoOrcid}}{{https://orcid.org/0000-0000-0000-0000}}
+"""
+
+ABSTRACT = """\
+%% The abstract, prose only — no \\begin{abstract}, the template supplies that.
+%% THIS FILE IS YOURS: `make set-template` never touches it.
+
+% NOTE: write the abstract last.
+"""
+
+TEXT = """\
+%% The body of the paper — every section lives here.
+%%
+%% THIS FILE IS YOURS. `make set-template` rewrites main.tex but never touches
+%% this file, so the same prose compiles under every template. Two rules keep
+%% that true (see tools/templates/README.md):
+%%
+%%   * cite with \\citep / \\citet — every template loads natbib
+%%   * anything you \\begin{} must come from researchcommon.sty, not from one
+%%     template's preamble
+
+\\section{Introduction}
+\\label{sec:introduction}
+
+% NOTE: state the problem, the gap, and the contributions.
+"""
+
 AGENTS = """\
 # Agent instructions — {title}
 
@@ -68,7 +135,8 @@ Document-specific conventions. Everything general is in the repository root
 
 - **Venue:** *(fill in)*
 - **Paper type:** *(fill in)*
-- **Format:** `{cls}`
+- **Template:** `{template}` — switch with
+  `make set-template PAPER={slug} TEMPLATE=<name>`
 - **Submission:** *(fill in)*
 
 ## Important dates
@@ -85,6 +153,14 @@ Document-specific conventions. Everything general is in the repository root
 - Figures, tables and body text count toward the page limit.
 - Verify every BibTeX entry before adding it to the **root** `references.bib`.
 
+## Where things live
+
+| File | Owner |
+|---|---|
+| `main.tex` | generated from the template — do not hand-edit |
+| `metadata.tex` `abstract.tex` `text.tex` `acronyms.tex` | yours |
+| `references.bib`, `*.sty`, `figures/*.pdf` | generated |
+
 ## Building
 
 ```bash
@@ -92,89 +168,6 @@ make paper PAPER={slug}
 make wordcount PAPER={slug}
 make arxiv PAPER={slug}
 ```
-
-Figure PDFs and `references.bib` here are **generated**. See the root
-`AGENTS.md`, "The generated-file contract".
-"""
-
-PREAMBLE_IEEE = r"""\documentclass[conference]{IEEEtran}"""
-PREAMBLE_ARTICLE = r"""\documentclass[11pt,a4paper]{article}
-\usepackage[margin=1in]{geometry}"""
-PREAMBLE_REPORT = r"""\documentclass[11pt,a4paper]{report}
-\usepackage[margin=1in]{geometry}"""
-
-CLASSES = {
-    "IEEEtran": (PREAMBLE_IEEE, "IEEEtran"),
-    "article": (PREAMBLE_ARTICLE, "plain"),
-    "report": (PREAMBLE_REPORT, "plain"),
-}
-
-MAIN_TEX = r"""%% ===========================================================================
-%% {title}
-%%
-%% This document is compiled from the monorepo (`make paper PAPER={slug}`) and
-%% pushed to Overleaf as a standalone git subtree. Every path here must stay
-%% inside this directory: on Overleaf, this directory IS the project root.
-%% `references.bib` and `figures/*.pdf` are generated copies committed for that
-%% reason. See ../../AGENTS.md.
-%% ===========================================================================
-{documentclass}
-
-\usepackage[T1]{{fontenc}}
-\usepackage[utf8]{{inputenc}}
-\usepackage{{microtype}}
-\usepackage{{amsmath}}
-\usepackage{{amssymb}}
-\usepackage{{graphicx}}
-\usepackage[table]{{xcolor}}
-\usepackage{{booktabs}}
-\usepackage{{enumitem}}
-
-\graphicspath{{{{figures/}}{{./}}}}
-
-%% Load order is load-bearing — see ../../AGENTS.md, "Acronyms".
-\usepackage[acronym,nopostdot,nonumberlist]{{glossaries-extra}}
-\makenoidxglossaries
-\RestoreAcronyms
-\setacronymstyle{{long-short}}
-\input{{acronyms}}
-
-\usepackage[hidelinks]{{hyperref}}
-\usepackage{{cleveref}}
-
-\begin{{document}}
-
-\title{{{title}}}
-{author_block}
-\maketitle
-
-\begin{{abstract}}
-% NOTE: write the abstract last.
-\end{{abstract}}
-
-\section{{Introduction}}
-\label{{sec:introduction}}
-
-% NOTE: state the problem, the gap, and the contributions.
-
-%% Uncomment once this document cites at least one entry. BibTeX emits an empty
-%% `thebibliography` environment when nothing is cited, which is a LaTeX error.
-%% Add entries to the ROOT references.bib, then run `make sync-bib`.
-% \bibliographystyle{{{bibstyle}}}
-% \bibliography{{references}}
-
-\end{{document}}
-"""
-
-AUTHOR_IEEE = r"""
-\author{\IEEEauthorblockN{Author Name}
-\IEEEauthorblockA{Institution\\
-Email: author@example.org}}
-"""
-
-AUTHOR_PLAIN = r"""
-\author{Author Name\\Institution\\\texttt{author@example.org}}
-\date{\today}
 """
 
 
@@ -182,12 +175,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("slug", help="directory name under docs/, e.g. paper-neurips26")
     parser.add_argument("--title", default=None, help="document title")
+    parser.add_argument("--short-title", default=None, help="running head (default: --title)")
     parser.add_argument(
-        "--class",
-        dest="cls",
-        default="IEEEtran",
-        choices=sorted(CLASSES),
-        help="LaTeX document class (default: IEEEtran)",
+        "--template",
+        default=DEFAULT_TEMPLATE,
+        help=f"template under tools/templates/ (default: {DEFAULT_TEMPLATE})",
     )
     args = parser.parse_args(argv)
 
@@ -196,33 +188,39 @@ def main(argv: list[str] | None = None) -> int:
     if target.exists():
         raise SystemExit(f"error: docs/{args.slug} already exists")
 
+    available = list_templates(root)
+    if args.template not in available:
+        raise SystemExit(
+            f"error: no template named '{args.template}'. Available: {', '.join(available)}"
+        )
+
     title = args.title or args.slug.replace("-", " ").title()
-    documentclass, bibstyle = CLASSES[args.cls]
-    author_block = AUTHOR_IEEE if args.cls == "IEEEtran" else AUTHOR_PLAIN
+    short_title = args.short_title or title
 
     (target / "figures").mkdir(parents=True)
 
-    (target / "main.tex").write_text(
-        MAIN_TEX.format(
-            title=title,
-            slug=args.slug,
-            documentclass=documentclass,
-            bibstyle=bibstyle,
-            author_block=author_block,
-        )
-    )
+    (target / "metadata.tex").write_text(METADATA.format(title=title, short_title=short_title))
+    (target / "abstract.tex").write_text(ABSTRACT)
+    (target / "text.tex").write_text(TEXT)
     (target / "acronyms.tex").write_text(ACRONYMS)
     (target / ".latexmkrc").write_text(LATEXMKRC)
     (target / ".overleaf.yml").write_text(OVERLEAF_YML.format(slug=args.slug))
-    (target / "AGENTS.md").write_text(AGENTS.format(title=title, slug=args.slug, cls=args.cls))
+    (target / "AGENTS.md").write_text(
+        AGENTS.format(title=title, slug=args.slug, template=args.template)
+    )
     (target / "references.bib").write_bytes(root_bib(root).read_bytes())
     (target / "figures" / ".gitkeep").write_text("")
 
-    print(f"created docs/{args.slug}/")
-    print("\nnext:")
-    print(f"  make paper PAPER={args.slug}")
-    print(f"  edit docs/{args.slug}/AGENTS.md   (venue, dates, page limit)")
-    print(f"  edit docs/{args.slug}/.overleaf.yml to enable Overleaf sync")
+    # main.tex and the style assets come from the template, through the same
+    # code path `make set-template` uses — so there is one way to install a
+    # template, not two that can drift apart.
+    print()
+    set_template.apply_template(target, args.template, root, force=True)
+
+    print(f"\ncreated docs/{args.slug}/ — next:")
+    print(f"  edit docs/{args.slug}/metadata.tex   (title, authors, keywords)")
+    print(f"  edit docs/{args.slug}/AGENTS.md      (venue, dates, page limit)")
+    print(f"  edit docs/{args.slug}/.overleaf.yml  to enable Overleaf sync")
     return 0
 
 

@@ -23,7 +23,7 @@ FIGURE_SCRIPTS := $(wildcard code/studies/*/figures/*.py)
 .PHONY: help all setup results plots drawio figures check-figures sync-bib \
         bib-absorb check-generated paper papers watch notes clean clean-all \
         lint format test check sync-paper pull-paper arxiv wordcount diff \
-        vendor-add vendor-update
+        vendor-add vendor-update templates set-template new-paper
 
 # --- meta --------------------------------------------------------------------
 
@@ -91,6 +91,17 @@ check-generated:  ## fail if any generated file (bib copy, figure) is stale
 # these machines) silently participates in every build.
 LATEXMK := latexmk -norc -r .latexmkrc
 
+templates:  ## list the available document templates
+	$(PYTHON) tools/set_template.py --list
+
+set-template:  ## switch docs/$(PAPER) to TEMPLATE=<name> (FORCE=1 to discard main.tex edits)
+	@test -n "$(TEMPLATE)" || { echo "usage: make set-template PAPER=<doc> TEMPLATE=<name> [FORCE=1]"; echo; $(MAKE) --no-print-directory templates; exit 1; }
+	$(PYTHON) tools/set_template.py --paper $(PAPER) --template $(TEMPLATE) $(if $(FORCE),--force,)
+
+new-paper:  ## scaffold a new document: make new-paper NAME=paper-x TITLE="..." [TEMPLATE=...]
+	@test -n "$(NAME)" || { echo 'usage: make new-paper NAME=<dir> TITLE="..." [TEMPLATE=<name>]'; exit 1; }
+	$(PYTHON) tools/new_paper.py $(NAME) $(if $(TITLE),--title "$(TITLE)",) $(if $(TEMPLATE),--template $(TEMPLATE),)
+
 paper:  ## compile docs/$(PAPER) -> docs/$(PAPER)/build/main.pdf
 	@test -n "$(PAPER)" || { echo "error: no document found under docs/"; exit 1; }
 	cd docs/$(PAPER) && $(LATEXMK)
@@ -109,21 +120,36 @@ wordcount:  ## word count for docs/$(PAPER)
 
 diff:  ## latexdiff docs/$(PAPER) against OLD=<git-ref>
 	@test -n "$(OLD)" || { echo "usage: make diff OLD=<git-ref> [PAPER=...]"; exit 1; }
-	@mkdir -p build/$(PAPER)
-	git show $(OLD):docs/$(PAPER)/main.tex > build/$(PAPER)/old-main.tex
-	latexdiff build/$(PAPER)/old-main.tex docs/$(PAPER)/main.tex > build/$(PAPER)/diff.tex
-	cp docs/$(PAPER)/references.bib docs/$(PAPER)/acronyms.tex build/$(PAPER)/
-	cp -r docs/$(PAPER)/figures build/$(PAPER)/ 2>/dev/null || true
-	cd build/$(PAPER) && latexmk -pdf -interaction=nonstopmode diff.tex
-	@echo "wrote build/$(PAPER)/diff.pdf"
+	@rm -rf build/$(PAPER)-diff && mkdir -p build/$(PAPER)-diff/old
+	# Materialize the whole document as it was, so --flatten can resolve the
+	# \input{}s on both sides. Diffing main.tex alone would show nothing: it is
+	# generated from the template, and the prose lives in text.tex.
+	git archive $(OLD) docs/$(PAPER) | tar -x -C build/$(PAPER)-diff/old --strip-components=2
+	@test -f build/$(PAPER)-diff/old/main.tex || { \
+	  echo "error: docs/$(PAPER) does not exist at $(OLD) — nothing to diff against."; \
+	  echo "       Pick a ref where the document already existed:"; \
+	  echo "         git log --oneline -- docs/$(PAPER)"; exit 1; }
+	latexdiff --flatten build/$(PAPER)-diff/old/main.tex docs/$(PAPER)/main.tex \
+	  > build/$(PAPER)-diff/main.tex
+	@cp docs/$(PAPER)/references.bib build/$(PAPER)-diff/
+	@cp docs/$(PAPER)/*.sty docs/$(PAPER)/*.cls docs/$(PAPER)/*.bst docs/$(PAPER)/orcid.pdf \
+	  build/$(PAPER)-diff/ 2>/dev/null || true
+	@cp -r docs/$(PAPER)/figures build/$(PAPER)-diff/ 2>/dev/null || true
+	cd build/$(PAPER)-diff && latexmk -norc -pdf -interaction=nonstopmode main.tex
+	@echo "wrote build/$(PAPER)-diff/main.pdf"
 
 arxiv: check-generated  ## flat submission bundle for arXiv / IEEE PDF eXpress
 	$(MAKE) --no-print-directory paper PAPER=$(PAPER)
 	@rm -rf build/$(PAPER)-arxiv build/$(PAPER)-arxiv.zip
 	@mkdir -p build/$(PAPER)-arxiv
 	cp docs/$(PAPER)/main.tex docs/$(PAPER)/references.bib build/$(PAPER)-arxiv/
-	@cp docs/$(PAPER)/acronyms.tex build/$(PAPER)-arxiv/ 2>/dev/null || true
-	@cp docs/$(PAPER)/*.cls docs/$(PAPER)/*.bst build/$(PAPER)-arxiv/ 2>/dev/null || true
+	# The prose files main.tex \input{}s, plus any vendored class/style the
+	# template needs (arxiv.sty is not on arXiv's TeX Live either) and the
+	# ORCID icon the arxiv templates embed in the author block.
+	@for f in metadata.tex abstract.tex text.tex acronyms.tex orcid.pdf; do \
+	  cp "docs/$(PAPER)/$$f" build/$(PAPER)-arxiv/ 2>/dev/null || true; \
+	done
+	@cp docs/$(PAPER)/*.sty docs/$(PAPER)/*.cls docs/$(PAPER)/*.bst build/$(PAPER)-arxiv/ 2>/dev/null || true
 	# Ship the built .bbl so the submission system never has to run BibTeX.
 	cp docs/$(PAPER)/build/main.bbl build/$(PAPER)-arxiv/
 	# Flatten figures/ into the top level; \graphicspath's {./} fallback finds them.

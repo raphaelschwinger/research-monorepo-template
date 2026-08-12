@@ -61,6 +61,19 @@ PAPER_SLUG=$(ask "First paper: directory name under docs/" "paper-$(slugify "$PR
 VENUE=$(ask_optional "First paper: venue (blank if undecided)")
 
 echo
+echo "  Available templates (switch later with: make set-template PAPER=... TEMPLATE=...)"
+for d in tools/templates/*/main.tex; do
+  t=$(basename "$(dirname "$d")")
+  desc=$(sed -n 's/^description: *//p' "$(dirname "$d")/template.yml" 2>/dev/null)
+  printf "    %-20s %s\n" "$t" "$desc"
+done
+PAPER_TEMPLATE=$(ask "First paper: template" "ieee-conference")
+if [ ! -f "tools/templates/$PAPER_TEMPLATE/main.tex" ]; then
+  echo "error: no template named '$PAPER_TEMPLATE'" >&2
+  exit 1
+fi
+
+echo
 STUDY_SLUG=$(ask "First study: directory name under code/studies/" "$(slugify "$PROJECT_NAME")")
 
 echo
@@ -77,6 +90,7 @@ echo "Summary"
 echo "  project      $PROJECT_NAME"
 echo "  author       $AUTHOR_NAME <$AUTHOR_EMAIL>, $AFFILIATION"
 echo "  paper        docs/$PAPER_SLUG   \"$PAPER_TITLE\"${VENUE:+  ($VENUE)}"
+echo "  template     $PAPER_TEMPLATE"
 echo "  study        code/studies/$STUDY_SLUG"
 [ -n "$VENDOR_URL" ] && echo "  vendor       code/vendor/$VENDOR_NAME  <- $VENDOR_URL ($VENDOR_REF)"
 echo
@@ -102,7 +116,9 @@ FILES=$(git ls-files 2>/dev/null || find . -type f -not -path './.git/*' -not -p
 
 for f in $FILES; do
   case "$f" in
-    bootstrap.sh|*.pdf|*.png|*.parquet|uv.lock|code/vendor/*) continue ;;
+    # tools/templates/ is the source of every document's main.tex; substituting
+    # the example's names into it would leak this project into future documents.
+    bootstrap.sh|*.pdf|*.png|*.parquet|uv.lock|code/vendor/*|tools/templates/*) continue ;;
   esac
   [ -f "$f" ] || continue
 
@@ -114,13 +130,23 @@ for f in $FILES; do
     -e "s|^\( *- study: \)example|\1$STUDY_SLUG|g" \
     -e "s|STUDY ?= example|STUDY ?= $STUDY_SLUG|g" \
     -e "s|An Example Paper for the Research Monorepo Template|$PAPER_TITLE|g" \
-    -e "s|Example Paper|$PAPER_TITLE|g" \
     -e "s|Author Name|$AUTHOR_NAME|g" \
     -e "s|author@example\.org|$AUTHOR_EMAIL|g" \
     -e "s|^Institution$|$AFFILIATION|g" \
     -e "s|Institution\\\\\\\\|$AFFILIATION\\\\\\\\|g" \
     "$f"
 done
+
+# Document metadata: targeted, because the placeholder short title also appears
+# as ordinary prose elsewhere in the repository.
+# NB: clear the placeholders to `{}`, never to nothing — `\newcommand{\X}` with
+# no body is an undefined macro, and hyperref fails obscurely on it.
+sed_i \
+  -e "s|{Research Monorepo Template}|{$PAPER_TITLE}|" \
+  -e "s|{Institution}|{$AFFILIATION}|" \
+  -e "s|{reproducibility, research infrastructure, LaTeX}|{}|" \
+  -e "s|{cs.DL}|{}|" \
+  "docs/$PAPER_SLUG/metadata.tex"
 
 # study_name / results targets inside the config and figure script
 sed_i -e "s|^study_name: example|study_name: $STUDY_SLUG|" \
@@ -137,6 +163,8 @@ if [ -n "$VENUE" ]; then
   sed_i "s|\*(fill in — conference/journal, edition, location)\*|$VENUE|" \
     "docs/$PAPER_SLUG/AGENTS.md" 2>/dev/null || true
 fi
+sed_i "s|^- \*\*Template:\*\* \`.*\`|- **Template:** \`$PAPER_TEMPLATE\`|" \
+  "docs/$PAPER_SLUG/AGENTS.md" 2>/dev/null || true
 
 # --- project README ----------------------------------------------------------
 sed_i -e "1s|^# .*|# $PROJECT_NAME|" README.md
@@ -158,6 +186,11 @@ echo
 echo "regenerating derived files ..."
 if command -v uv >/dev/null 2>&1; then
   uv sync
+  # Regenerate main.tex from the chosen template. FORCE because the substitution
+  # pass above rewrote comments in the example's main.tex, so its recorded hash
+  # no longer matches — nothing of yours is lost, the prose is in text.tex.
+  make set-template PAPER="$PAPER_SLUG" TEMPLATE="$PAPER_TEMPLATE" FORCE=1
+  rm -f "docs/$PAPER_SLUG/main.tex.bak"
   make sync-bib
   make results
   make plots
@@ -176,6 +209,10 @@ Done.
   docs/$PAPER_SLUG/          your paper
   code/studies/$STUDY_SLUG/  your first study
   references.bib             the single bibliography
+
+Write in docs/$PAPER_SLUG/: metadata.tex, abstract.tex, text.tex.
+main.tex is generated from the '$PAPER_TEMPLATE' template — switch it with
+  make set-template PAPER=$PAPER_SLUG TEMPLATE=<name>     (make templates to list)
 
 Next:
   make all                   results -> figures -> paper

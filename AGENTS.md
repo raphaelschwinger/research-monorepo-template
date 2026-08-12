@@ -32,6 +32,10 @@ This is the most important thing to understand before editing anything.
 |---|---|---|
 | `references.bib` (root) | **source of truth** | yes — the only bib a human edits |
 | `docs/*/references.bib` | generated copy | **no** — regenerate with `make sync-bib` |
+| `docs/*/main.tex` | generated from a template | **no** — edit `tools/templates/<name>/main.tex` |
+| `docs/*/{metadata,abstract,text,acronyms}.tex` | **source** | yes — this is the writing |
+| `docs/*/*.sty`, `docs/*/orcid.pdf` | generated copy | **no** — edit `tools/templates/` |
+| `docs/*/.template.yml` | generated | **no** — written by `make set-template` |
 | `docs/*/figures/*.pdf` | generated | **no** — regenerate with `make plots` |
 | `docs/*/figures/.provenance.json` | generated | **no** — written by `save_figure` |
 | `code/studies/*/results/*.parquet` | generated, **committed** | no — regenerate with `make results` |
@@ -99,6 +103,45 @@ Always commit both the `.drawio` source and its exports. Verify with
 - Never commit `build/` or any LaTeX intermediate.
 - Figure and bib paths in `main.tex` are relative to the document directory and
   **must never reach outside it** (`../../figures/...` breaks Overleaf).
+
+### Templates and where the writing lives
+
+`main.tex` is **generated**. A document's prose lives in four files that no
+template switch ever touches:
+
+| File | Holds |
+|---|---|
+| `metadata.tex` | title, short title, authors, affiliations, emails, ORCIDs, keywords |
+| `abstract.tex` | the abstract, prose only — the template supplies `\begin{abstract}` |
+| `text.tex` | every `\section` |
+| `acronyms.tex` | `\newacronym` definitions |
+
+```bash
+make templates                                      # list what is available
+make set-template PAPER=<doc> TEMPLATE=<name>       # switch
+```
+
+Templates live in `tools/templates/`: `ieee-conference`, `ieee-journal`,
+`arxiv-kourgeorge` (upstream), `arxiv-custom` (ours, editable).
+
+**When asked to change the preamble, change the template source**
+(`tools/templates/<name>/main.tex`), not a document's `main.tex`. A document's
+copy is regenerated and its hash is recorded; editing it makes the next
+`make set-template` refuse until forced.
+
+Two rules keep prose portable across templates — if you break either, `text.tex`
+is welded to one format again:
+
+- **Cite with `\citep` / `\citet`.** Every template loads `natbib`; the IEEE
+  templates use `IEEEtranN.bst` for exactly this reason (stock `IEEEtran.bst`
+  renders `\citet` as `(author?)`).
+- **Prose-level macros go in `tools/templates/_shared/researchcommon.sty`**,
+  which every template loads — never in a single template's preamble. That is
+  where the `contributions` environment lives.
+
+Author blocks are per template (`\IEEEauthorblockN` vs `authblk`), so adding an
+author means editing `metadata.tex` **and** one line of the template's
+`main.tex`. This is deliberate; do not try to generate it.
 
 ### Author notes (`% NOTE:` comments)
 

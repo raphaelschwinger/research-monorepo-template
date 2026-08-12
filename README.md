@@ -11,13 +11,12 @@ longer matches the data behind it.
 
 Papers and experiments normally live in separate repositories. Figures then
 travel by hand and go stale silently: nothing connects the PDF in the paper to
-the script that drew it. This layout closes that gap without giving up Overleaf,
-which is usually what forces the split in the first place.
+the script that drew it. In addition, tooling is provided to enable syncing to an Overleaf repo in case your colleges want to use this platform.
 
 ```
 references.bib          single source of truth for every document
 docs/<document>/        one LaTeX document each; syncs to Overleaf as a subtree
-docs/notes/             MyST site for background notes
+docs/notes/             place for your notes
 figures/                hand-authored draw.io schematics + export pipeline
 code/                   all experiment code
   src/research/           the installable package
@@ -25,6 +24,7 @@ code/                   all experiment code
   studies/<name>/         per-study results, figure scripts, slurm scripts
   vendor/                 upstream ML templates, vendored via git subtree
 tools/                  bib materialization, Overleaf sync, staleness checks
+  templates/              LaTeX document templates (IEEE, arXiv)
 ```
 
 ## Quickstart
@@ -81,6 +81,29 @@ small satellite repo that `git subtree` maps `docs/<doc>/` onto. Coauthors keep
 working in Overleaf; `make pull-paper` brings their prose back and lifts any
 bibliography entries they added into the root file.
 
+## Switching venue formats
+
+Your writing lives in `metadata.tex`, `abstract.tex`, `text.tex` and
+`acronyms.tex`. `main.tex` — the document class, packages and author block — is
+generated from a template, so changing format does not touch a word of the prose:
+
+```bash
+make templates                                          # list them
+make set-template PAPER=paper-example TEMPLATE=arxiv-custom
+make paper
+```
+
+| Template | Look |
+|---|---|
+| `ieee-conference` | IEEEtran, two column, conference |
+| `ieee-journal` | IEEEtran, two column, transactions |
+| `arxiv-kourgeorge` | [kourgeorge/arxiv-style](https://github.com/kourgeorge/arxiv-style), upstream |
+| `arxiv-custom` | a patched arxiv-style living in this repo — edit it in `tools/templates/` |
+
+Cite with `\citep` / `\citet` (every template loads `natbib`) and put any new
+prose-level macro in `tools/templates/_shared/researchcommon.sty`. Those two
+habits are what keep `text.tex` compiling under all four.
+
 ## Requirements
 
 | Tool | For | Install |
@@ -100,7 +123,9 @@ Python 3.12. One `uv.lock` covers the whole repository.
 | Run the study | `make results` |
 | Rebuild all figures | `make figures` |
 | Compile the paper | `make paper` |
-| Add a second document | `uv run python tools/new_paper.py paper-neurips26 --title "..."` |
+| Add a second document | `make new-paper NAME=paper-neurips26 TITLE="..."` |
+| List document templates | `make templates` |
+| Switch venue format | `make set-template PAPER=<doc> TEMPLATE=<name>` |
 | Add a bibliography entry | edit `references.bib`, then `make sync-bib` |
 | Word count | `make wordcount` |
 | Diff against an earlier version | `make diff OLD=<git-ref>` |

@@ -30,7 +30,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import (
     Reporter,
     paper_dirs,
+    read_document_template,
     read_provenance,
+    read_template,
     rel,
     repo_root,
     root_bib,
@@ -53,6 +55,47 @@ def check_bib_copy(paper: Path, root: Path, report: Reporter) -> None:
             f"to lift new entries into the root bib.\n"
             f"         Otherwise run `make sync-bib` to regenerate it."
         )
+
+
+def check_template_assets(paper: Path, root: Path, report: Reporter) -> None:
+    """Style files copied in from tools/templates/ must match their source.
+
+    Same contract as the bibliography copy: the copies exist only because
+    Overleaf compiles this directory standalone, so the source of truth is under
+    tools/templates/ and the copy is regenerated, never hand-edited.
+    """
+    document = read_document_template(paper)
+    name = document.get("template")
+
+    if not name:
+        report.warn(
+            f"{rel(paper, root)} has no {rel(paper / '.template.yml', root)} — "
+            f"its template is unknown, so style assets cannot be verified. "
+            f"Run: make set-template PAPER={paper.name} TEMPLATE=<name>"
+        )
+        return
+
+    template = read_template(name, root)
+
+    for source in template["asset_paths"]:
+        copy = paper / source.name
+
+        if not source.is_file():
+            report.error(
+                f"template '{name}' lists asset {rel(source, root)}, which does not exist"
+            )
+            continue
+
+        if not copy.is_file():
+            report.error(f"{rel(copy, root)} is missing. Run: make sync-bib")
+            continue
+
+        if source.read_bytes() != copy.read_bytes():
+            report.error(
+                f"{rel(copy, root)} differs from {rel(source, root)}.\n"
+                f"         That file is generated. Edit the source under "
+                f"tools/templates/ instead, then run `make sync-bib`."
+            )
 
 
 def check_figure_provenance(paper: Path, root: Path, report: Reporter) -> None:
@@ -114,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     report = Reporter("check-generated")
     for paper in papers:
         check_bib_copy(paper, root, report)
+        check_template_assets(paper, root, report)
         check_figure_provenance(paper, root, report)
     return report.finish()
 

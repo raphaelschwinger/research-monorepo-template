@@ -1,0 +1,73 @@
+%% The body of the paper — every section lives here.
+%%
+%% THIS FILE IS YOURS. `make set-template` rewrites main.tex but never touches
+%% this file, so the same prose compiles under every template. Two rules keep
+%% that true (see tools/templates/README.md):
+%%
+%%   * cite with \citep / \citet — every template loads natbib
+%%   * anything you \begin{} must come from researchcommon.sty, not from one
+%%     template's preamble
+
+\section{Introduction}
+\label{sec:introduction}
+
+Research code and research writing usually live in separate repositories. The
+figures then travel by hand, and they go stale silently: nothing connects the
+PDF in the paper to the script that drew it or the data it summarizes. This
+template removes the gap by keeping both in one tree.
+
+\begin{contributions}
+  \item A single \texttt{references.bib} at the repository root, materialized
+    into each document directory so Overleaf can compile it standalone.
+    \label{c:bib}
+  \item Figures generated from committed, aggregated results, with recorded
+    provenance that makes staleness a build failure.
+    \label{c:figures}
+  \item A document directory that round-trips to Overleaf as a
+    \texttt{git subtree}, and whose prose survives a change of template.
+    \label{c:overleaf}
+\end{contributions}
+
+\section{Method}
+\label{sec:method}
+
+% NOTE: `% NOTE:` comments are author instructions for prose that is planned but
+% not yet written. Agents must treat the nearest NOTE as the specification for
+% what belongs there, and must never delete or rewrite one. See ../../AGENTS.md.
+
+% NOTE: describe the actual method here. This placeholder section exists only so
+% the example compiles to a plausible short paper.
+
+The synthetic study behind \cref{fig:learning_curve} stands in for a real
+experiment. Deep reinforcement learning from pixels \citep{mnih2015human} is
+sample-inefficient, which motivated episodic control methods
+\citep{blundell2016modelfree,pritzel2017neural}. \citet{oquab2024dinov2} showed
+that self-supervised features transfer broadly; replacing an episodic
+controller's state encoder with such features is the kind of question this
+repository layout is built to support.
+
+\section{Results}
+\label{sec:results}
+
+\Cref{fig:learning_curve} is not drawn by hand. It is rendered by
+\texttt{code/studies/example/figures/fig\_learning\_curve.py} from
+\texttt{code/studies/example/results/metrics.parquet}, which is itself written
+by \texttt{make results}. The dependency is recorded with a content hash, so
+changing the results without rebuilding the figure fails
+\texttt{make check-generated} rather than quietly shipping a stale plot.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\linewidth]{learning_curve.pdf}
+  \caption{Learning curves for the synthetic example study: mean over five
+  seeds, shaded band is one standard deviation. Regenerate with
+  \texttt{make results \&\& make plots}.}
+  \label{fig:learning_curve}
+\end{figure}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Delete this paper and write your own. Keep the structure: sources of truth at
+the repository root, generated files committed where the compiler needs them,
+and a check that tells you when the two have drifted apart.

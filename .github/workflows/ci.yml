@@ -83,6 +83,38 @@ jobs:
           path: build/*-arxiv.zip
           if-no-files-found: ignore
 
+  templates:
+    name: templates (every template compiles the same prose)
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      # A template that stops compiling is invisible until someone switches to
+      # it months later, mid-deadline. Compile the first document under every
+      # template on every push, and require the prose to come through untouched.
+      - name: All templates build
+        run: |
+          set -euo pipefail
+          PAPER=$(basename "$(dirname "$(ls docs/*/main.tex | head -1)")")
+          BEFORE=$(sha256sum docs/$PAPER/{metadata,abstract,text,acronyms}.tex)
+          for t in $(ls -d tools/templates/*/ | xargs -n1 basename | grep -v '^_'); do
+            echo "::group::$t"
+            make set-template PAPER="$PAPER" TEMPLATE="$t" FORCE=1
+            rm -rf "docs/$PAPER/build"
+            make paper PAPER="$PAPER"
+            test -f "docs/$PAPER/build/main.pdf" || { echo "no PDF for $t"; exit 1; }
+            echo "::endgroup::"
+          done
+          echo "$BEFORE" | sha256sum --check --status \
+            || { echo "a template switch modified the prose files"; exit 1; }
+
   figures:
     name: figures (draw.io export normalization)
     runs-on: ubuntu-latest

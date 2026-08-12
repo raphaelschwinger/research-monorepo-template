@@ -44,4 +44,4 @@ repos:
         entry: uv run python tools/check_generated.py
         language: system
         pass_filenames: false
-        files: '^(references\.bib|docs/|code/studies/.*/results/)'
+        files: '^(references\.bib|docs/|tools/templates/|code/studies/.*/results/)'

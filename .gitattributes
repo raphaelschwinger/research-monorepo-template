@@ -11,6 +11,14 @@ docs/paper-*/references.bib   merge=ours
 docs/paper-*/figures/*.pdf    binary merge=ours
 docs/paper-*/figures/*.png    binary merge=ours
 
+# Generated from tools/templates/. main.tex is written by `make set-template`
+# and the style assets are materialized beside it, for the same reason the bib
+# is: Overleaf compiles this directory standalone and cannot reach the repo root.
+docs/*/main.tex               merge=ours
+docs/*/.template.yml          merge=ours
+docs/*/*.sty                  merge=ours
+docs/*/orcid.pdf              binary merge=ours
+
 # Binary assets: never try to diff or merge these line-wise.
 *.pdf          binary
 *.png          binary

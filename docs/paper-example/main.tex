@@ -1,19 +1,24 @@
 %% ===========================================================================
-%% Example paper — the template's worked example.
+%% GENERATED FILE — template: ieee-conference
 %%
-%% This file is the root of a document that is BOTH:
-%%   * compiled locally from the monorepo (`make paper PAPER=paper-example`), and
-%%   * pushed as a standalone git subtree to Overleaf (`make sync-paper ...`).
+%% Rewritten by `make set-template PAPER=<doc> TEMPLATE=<name>`. Hand edits are
+%% detected (the pristine hash is recorded in .template.yml) and the switch will
+%% refuse rather than discard them — but they still belong in the template
+%% source, tools/templates/ieee-conference/main.tex, so every document gets them.
 %%
-%% That dual life is why every path here is relative to THIS directory and
-%% never reaches outside it: on Overleaf, this directory *is* the project root.
-%% `references.bib` and `figures/*.pdf` are generated copies committed for
-%% exactly that reason. See ../../AGENTS.md.
+%% Your writing is NOT here. It lives in:
+%%   metadata.tex   title, authors, affiliations, keywords
+%%   abstract.tex   the abstract
+%%   text.tex       every section
+%%   acronyms.tex   acronym definitions
+%%
+%% This directory is also pushed to Overleaf as a standalone git subtree, so
+%% every path below stays inside it. See ../../AGENTS.md.
 %% ===========================================================================
 \documentclass[conference]{IEEEtran}
 
-%% IEEEtran ships with TeX Live and Overleaf, so it is not vendored here.
-%% For a camera-ready submission, vendor the exact IEEEtran.cls/.bst your venue
+%% IEEEtran ships with TeX Live and Overleaf, so it is not vendored. For a
+%% camera-ready submission, vendor the exact IEEEtran.cls/.bst the venue
 %% requires into this directory — publishers check the version.
 
 \usepackage[T1]{fontenc}
@@ -25,16 +30,25 @@
 \usepackage[table]{xcolor}
 \usepackage{booktabs}
 \usepackage{enumitem}
-\usepackage[most]{tcolorbox}
 
-%% Figures live beside this file so the same source compiles on Overleaf.
-%% The `{./}` fallback keeps `make arxiv` working after flattening.
+%% Figures sit beside this file so the same source compiles on Overleaf; the
+%% {./} fallback keeps `make arxiv` working after flattening.
 \graphicspath{{figures/}{./}}
 
-%% --- Acronyms -------------------------------------------------------------
-%% Load order is load-bearing: glossaries-extra, then \makenoidxglossaries,
+%% Citations: natbib in every template, so \citep and \citet work identically
+%% whichever template the document uses and text.tex stays portable.
+%% IEEEtranN.bst is the natbib-compatible IEEEtran style — plain IEEEtran.bst
+%% renders \citet as "(author?)".
+\usepackage[numbers,sort&compress]{natbib}
+
+%% Document metadata: title, authors, keywords. Template-agnostic.
+\input{metadata}
+
+%% Macros the prose depends on. Generated copy; source is tools/templates/_shared/.
+\usepackage{researchcommon}
+
+%% Acronyms. Load order is load-bearing: glossaries-extra, \makenoidxglossaries,
 %% \RestoreAcronyms, \setacronymstyle, \input{acronyms} — ALL before hyperref.
-%% \makenoidxglossaries means plain latexmk suffices; no makeglossaries step.
 \usepackage[acronym,nopostdot,nonumberlist]{glossaries-extra}
 \makenoidxglossaries
 \RestoreAcronyms
@@ -45,96 +59,38 @@
 \usepackage{cleveref}
 
 \hypersetup{
-  pdftitle={Example Paper},
-  pdfauthor={Author Name}
+  pdftitle={\PaperTitle},
+  pdfauthor={\PaperAuthorList},
+  pdfsubject={\PaperSubject},
+  pdfkeywords={\PaperKeywords},
 }
 
 \begin{document}
 
-\title{An Example Paper for the Research Monorepo Template}
+\title{\PaperTitle}
 
-\author{\IEEEauthorblockN{Author Name}
-\IEEEauthorblockA{Institution\\
-Email: author@example.org}}
+%% Author block, IEEEtran form. To add an author, uncomment their macros in
+%% metadata.tex and add a matching \IEEEauthorblockN/\IEEEauthorblockA pair
+%% here — author layouts differ too much between templates to generate.
+\author{%
+  \IEEEauthorblockN{\AuthorOneName}
+  \IEEEauthorblockA{\AuthorOneAffil\\
+  \AuthorOneEmail}
+}
 
 \maketitle
 
 \begin{abstract}
-This is the worked example shipped with the research monorepo template. It
-exists to prove that one command rebuilds the experiment results, regenerates
-every figure from those results, and compiles this document---so that a figure
-in a paper always has a traceable path back to the code and data that produced
-it. Replace this paper with your own; the wiring is the point.
+  \input{abstract}
 \end{abstract}
 
-\section{Introduction}
-\label{sec:introduction}
+\begin{IEEEkeywords}
+  \PaperKeywords
+\end{IEEEkeywords}
 
-Research code and research writing usually live in separate repositories. The
-figures then travel by hand, and they go stale silently: nothing connects the
-PDF in the paper to the script that drew it or the data it summarizes. This
-template removes the gap by keeping both in one tree.
+\input{text}
 
-\begin{tcolorbox}[title=What this example demonstrates, boxrule=1.25pt,
-  left=4pt, right=4pt, top=2pt, bottom=2pt]
-  \begin{enumerate}[leftmargin=1.6em, label=\textbf{C\arabic*}, ref=C\arabic*,
-      itemsep=1pt, topsep=2pt, parsep=0pt]
-    \item A single \texttt{references.bib} at the repository root, materialized
-      into each document directory so Overleaf can compile it standalone.
-      \label{c:bib}
-    \item Figures generated from committed, aggregated results, with recorded
-      provenance that makes staleness a build failure.
-      \label{c:figures}
-    \item A document directory that round-trips to Overleaf as a
-      \texttt{git subtree}.
-      \label{c:overleaf}
-  \end{enumerate}
-\end{tcolorbox}
-
-\section{Method}
-\label{sec:method}
-
-% NOTE: `% NOTE:` comments are author instructions for prose that is planned but
-% not yet written. Agents must treat the nearest NOTE as the specification for
-% what belongs here, and must never delete or rewrite one. See ../../AGENTS.md.
-
-% NOTE: describe the actual method here. This placeholder section exists only
-% so the example compiles to a plausible two-page paper.
-
-The synthetic study behind \cref{fig:learning_curve} stands in for a real
-experiment. Deep reinforcement learning from pixels~\cite{mnih2015human} is
-sample-inefficient, which motivated episodic control
-methods~\cite{blundell2016modelfree,pritzel2017neural}; replacing their state
-encoder with pretrained visual features~\cite{oquab2024dinov2} is the kind of
-question this repository layout is built to support.
-
-\section{Results}
-\label{sec:results}
-
-\Cref{fig:learning_curve} is not drawn by hand. It is rendered by
-\texttt{code/studies/example/figures/fig\_learning\_curve.py} from
-\texttt{code/studies/example/results/metrics.parquet}, which is itself written
-by \texttt{make results}. The dependency is recorded with a content hash, so
-changing the results without rebuilding the figure fails
-\texttt{make check-generated} rather than quietly shipping a stale plot.
-
-\begin{figure}[!t]
-  \centering
-  \includegraphics[width=\linewidth]{learning_curve.pdf}
-  \caption{Learning curves for the synthetic example study: mean over five
-  seeds, shaded band is one standard deviation. Regenerate with
-  \texttt{make results \&\& make plots}.}
-  \label{fig:learning_curve}
-\end{figure}
-
-\section{Conclusion}
-\label{sec:conclusion}
-
-Delete this paper and write your own. Keep the structure: sources of truth at
-the repository root, generated files committed where the compiler needs them,
-and a check that tells you when the two have drifted apart.
-
-\bibliographystyle{IEEEtran}
+\bibliographystyle{IEEEtranN}
 \bibliography{references}
 
 \end{document}

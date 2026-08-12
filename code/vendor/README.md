@@ -17,6 +17,7 @@ Candidates, depending on what the project needs:
 | `yet-another-lightning-hydra-template` | PyTorch Lightning + Hydra |
 | `torchrl-hydra-template` | TorchRL + Hydra |
 | `stable-pretraining` | self-supervised pretraining (also installable as a package) |
+| `stable-worldmodel` | world-model research: Gymnasium envs + Hydra, builds on `stable-pretraining` (also installable as a package) |
 
 ## Rules
 
@@ -32,7 +33,8 @@ Candidates, depending on what the project needs:
 
 ## If you would rather just depend on it
 
-Some upstream projects (e.g. `stable-pretraining`) are published to PyPI. If you
+Some upstream projects (e.g. `stable-pretraining`, `stable-worldmodel`) are
+published to PyPI. If you
 only need their library and not their scaffolding, adding them to
 `code/pyproject.toml` as an ordinary dependency is simpler than vendoring, and
 leaves nothing to update by hand.

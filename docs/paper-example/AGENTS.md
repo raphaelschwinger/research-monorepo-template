@@ -11,9 +11,10 @@ and submission rules.
 
 - **Venue:** *(fill in — conference/journal, edition, location)*
 - **Paper type:** *(e.g. 8-page full paper, 4-page workshop paper)*
-- **Format:** `IEEEtran`, `conference` mode. IEEEtran ships with TeX Live and
-  Overleaf, so it is not vendored. **For camera-ready, vendor the exact
-  `IEEEtran.cls` / `IEEEtran.bst` the venue requires into this directory** —
+- **Template:** `ieee-conference` — switch with
+  `make set-template PAPER=paper-example TEMPLATE=<name>` (`make templates` lists
+  them). **For camera-ready, vendor the exact `IEEEtran.cls` / `IEEEtran.bst` the
+  venue requires** and add them to `assets:` in the template's `template.yml` —
   publishers check the version.
 - **Submission:** *(EasyChair / OpenReview / other — link)*
 
@@ -43,11 +44,25 @@ make arxiv PAPER=paper-example     # flat submission bundle with prebuilt .bbl
 make diff PAPER=paper-example OLD=<git-ref>   # latexdiff against an earlier version
 ```
 
+## Where things live
+
+| File | Owner |
+|---|---|
+| `metadata.tex` | you — title, authors, affiliations, keywords |
+| `abstract.tex` | you — abstract prose only |
+| `text.tex` | you — every section |
+| `acronyms.tex` | you — `\newacronym` definitions |
+| `main.tex` | **generated** from the template; edit `tools/templates/<name>/main.tex` |
+| `references.bib`, `*.sty`, `figures/*.pdf` | **generated** |
+
+Cite with `\citep` / `\citet`, and put new prose-level macros in
+`tools/templates/_shared/researchcommon.sty` — that is what lets this document
+change template without touching the writing.
+
 ## Figures in this document
 
 | Figure | Source | Rebuild with |
 |---|---|---|
 | `figures/learning_curve.pdf` | `code/studies/example/figures/fig_learning_curve.py` | `make plots` |
 
-Figure PDFs and `references.bib` in this directory are **generated**. See the
-root `AGENTS.md`, "The generated-file contract".
+See the root `AGENTS.md`, "The generated-file contract".
