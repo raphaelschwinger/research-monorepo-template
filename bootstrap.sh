@@ -308,9 +308,12 @@ esac
 if [ -n "$VENDOR_URL" ]; then
   echo
   echo "vendoring $VENDOR_URL ..."
-  if [ -z "$(git log --oneline -1 2>/dev/null)" ]; then
-    echo "  (git subtree needs at least one commit; committing the template first)"
-    git add -A && git commit -qm "Initial commit from research monorepo template"
+  # `git subtree add` refuses a dirty working tree. Bootstrap has already
+  # renamed and rewritten files above, so commit them first. Also cover the
+  # empty-repo case (subtree needs at least one local commit).
+  if [ -n "$(git status --porcelain)" ] || [ -z "$(git log --oneline -1 2>/dev/null)" ]; then
+    echo "  committing bootstrap changes (subtree add needs a clean tree)"
+    git add -A && git commit -qm "Bootstrap project from research monorepo template"
   fi
   # Deliberately not --squash: squashing collapses upstream history into one
   # opaque commit, which is exactly the ancestry `make vendor-push` needs to
