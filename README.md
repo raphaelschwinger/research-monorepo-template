@@ -326,7 +326,9 @@ the authoritative reference for humans too. The parts worth knowing before your
 first commit:
 
 - Never hand-edit a generated file; regenerate it.
-- Runs must be deterministic given a seed — CI enforces it byte for byte.
+- Runs must be deterministic given a seed — CI enforces it byte for byte, on a
+  different machine than yours: round floats before writing a results table, and
+  never let a figure depend on a system font.
 - Commit aggregated results, never raw runs or checkpoints.
 - Verify every citation. Never fabricate one.
 - Commit both `.drawio` sources and their exports.

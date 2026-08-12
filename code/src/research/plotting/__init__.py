@@ -56,8 +56,12 @@ def apply_style() -> None:
             "ps.fonttype": 42,
             "svg.hashsalt": "research-monorepo",
             # Typography sized for a two-column paper at ~3.3in width.
+            # DejaVu Sans and nothing else: it ships *inside* matplotlib, so the
+            # same font file is embedded on a laptop and in CI. Preferring a
+            # system font (Helvetica, Arial) silently changes the embedded font
+            # with the machine, and the committed PDF stops being reproducible.
             "font.family": "sans-serif",
-            "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"],
+            "font.sans-serif": ["DejaVu Sans"],
             "font.size": 9,
             "axes.titlesize": 9,
             "axes.labelsize": 9,

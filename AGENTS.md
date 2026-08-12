@@ -259,6 +259,14 @@ Rules that keep these paths working:
 - Runs must be **deterministic** given a seed. CI re-runs the study and asserts
   the committed results are reproduced byte for byte. This is what justifies
   committing results and figures at all — do not weaken it.
+- Determinism has to hold **across machines**, and CI runs on a different one
+  than yours. Two things break it silently, so both are handled centrally and
+  must stay handled: float columns are **rounded** (`RESULT_DECIMALS` in
+  `code/src/research/tasks/train.py`) before the parquet is written, because
+  numpy dispatches to whatever BLAS the wheel found — Accelerate on macOS,
+  OpenBLAS in CI — and the summation orders disagree in the last bits; and
+  figures use only **DejaVu Sans**, which ships inside matplotlib, because a
+  system font such as Helvetica embeds different bytes on every machine.
 - Write raw per-run output to the gitignored run directory; write **one small
   aggregated table** to `code/studies/<name>/results/`. Checkpoints, W&B output
   and datasets never enter git.

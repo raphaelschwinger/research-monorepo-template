@@ -2,7 +2,7 @@
   "learning_curve.pdf": {
     "document": "paper-example",
     "inputs": {
-      "code/studies/example/results/metrics.parquet": "a030021ef6782ff99e8ff6901f054760c0631dc329d7f6b79bba85cd9f61ae45"
+      "code/studies/example/results/metrics.parquet": "077206a2c2c8019f4f9e4db622b5168a000c955fba390d5bdb485a0aaaaa4a00"
     },
     "script": "code/studies/example/figures/fig_learning_curve.py"
   }

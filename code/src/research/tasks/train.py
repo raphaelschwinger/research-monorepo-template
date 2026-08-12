@@ -29,6 +29,9 @@ from research.utils import get_logger, seed_everything
 
 log = get_logger(__name__)
 
+# Decimals kept in the committed results table. See `aggregate()`.
+RESULT_DECIMALS = 6
+
 
 def run_one(method: str, seed: int, cfg: DictConfig) -> pd.DataFrame:
     """Simulate one training run and return its per-step metrics.
@@ -74,6 +77,15 @@ def aggregate(runs: list[pd.DataFrame]) -> pd.DataFrame:
     # Stable dtypes keep the parquet byte-identical across runs and platforms.
     summary["n"] = summary["n"].astype("int32")
     summary["step"] = summary["step"].astype("int32")
+    # Bit-identical floats are NOT portable: numpy dispatches reductions and dot
+    # products to whatever BLAS the wheel found (Accelerate on macOS, OpenBLAS
+    # in CI), and the summation orders differ, so the same computation lands a
+    # few ULP apart on different machines. Quantizing here is what makes the
+    # committed table byte-identical everywhere — which is what CI checks. Any
+    # study writing floats must do the same; RESULT_DECIMALS is far beyond the
+    # precision any of these numbers actually carry.
+    floats = summary.select_dtypes("float").columns
+    summary[floats] = summary[floats].round(RESULT_DECIMALS)
     return summary
 
 
