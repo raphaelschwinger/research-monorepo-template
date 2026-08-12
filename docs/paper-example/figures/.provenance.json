@@ -1,0 +1,9 @@
+{
+  "learning_curve.pdf": {
+    "document": "paper-example",
+    "inputs": {
+      "code/studies/example/results/metrics.parquet": "a030021ef6782ff99e8ff6901f054760c0631dc329d7f6b79bba85cd9f61ae45"
+    },
+    "script": "code/studies/example/figures/fig_learning_curve.py"
+  }
+}

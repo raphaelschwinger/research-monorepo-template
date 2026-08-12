@@ -1,0 +1,22 @@
+# Overleaf sync configuration for this document.
+#
+#   monorepo docs/paper-example/  <--git subtree-->  satellite GitHub repo
+#                                                           ^
+#                                                           | Overleaf's GitHub
+#                                                           v  integration
+#                                                    Overleaf project
+#
+# Overleaf syncs a whole repository and cannot point at a subdirectory, so the
+# satellite repo is the adapter: `git subtree` maps this directory onto its
+# root, which is the layout Overleaf expects.
+#
+# Setup:
+#   1. gh repo create <you>/<paper-repo> --private
+#   2. set `satellite` below to its SSH URL
+#   3. make sync-paper PAPER=paper-example
+#   4. in Overleaf: Menu -> GitHub -> link to that repository
+#
+# Leave `satellite` empty to disable syncing for this document.
+
+satellite: ""
+branch: main

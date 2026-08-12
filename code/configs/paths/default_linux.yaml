@@ -1,0 +1,14 @@
+# Paths for the GPU server / cluster.
+#
+# Kept as a separate group (rather than environment variables) so that a run
+# command is self-documenting:
+#
+#   srun python -m research.tasks.train paths=default_linux study=example
+#
+# Adjust the scratch and dataset locations to your cluster before first use.
+
+root_dir: ${oc.env:PROJECT_ROOT,${hydra:runtime.cwd}}
+
+log_dir: ${oc.env:SCRATCH,${paths.root_dir}}/logs
+data_dir: ${oc.env:DATA_DIR,${paths.root_dir}/data}
+output_dir: ${hydra:runtime.output_dir}

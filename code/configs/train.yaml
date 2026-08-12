@@ -1,0 +1,47 @@
+# @package _global_
+#
+# Root config for `research.tasks.train`.
+#
+# Convention (inherited from the ashleve lightning-hydra-template that the
+# other repos already use): this file holds defaults that apply everywhere,
+# and a *study* is a single file under `study/` that overrides them.
+#
+#   uv run python -m research.tasks.train                 # these defaults
+#   uv run python -m research.tasks.train study=example   # a named study
+#   uv run python -m research.tasks.train seeds=[0,1]     # ad-hoc override
+
+defaults:
+  - _self_
+  - paths: default
+  - hydra: default
+  - study: example
+  # Machine-local overrides that are never committed (e.g. a data path only
+  # your laptop has). Create configs/local/default.yaml; it is gitignored.
+  - optional local: default
+
+# Which study directory results are written to: code/studies/<study_name>/results/
+study_name: example
+results_name: metrics
+
+# Reproducibility. CI re-runs with these and asserts the committed parquet is
+# reproduced byte for byte — change them and you must re-commit the results.
+seeds: [0, 1, 2, 3, 4]
+
+steps: 200
+smoothing: 9
+
+methods:
+  baseline:
+    asymptote: 0.62
+    timescale: 45.0
+    noise: 0.05
+  pretrained:
+    asymptote: 0.86
+    timescale: 30.0
+    noise: 0.04
+  scratch:
+    asymptote: 0.71
+    timescale: 70.0
+    noise: 0.06
+
+tags: ["template", "synthetic"]

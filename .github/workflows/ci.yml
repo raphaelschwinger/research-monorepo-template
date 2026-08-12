@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: code (lint, tests, reproducibility)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Tests
+        run: uv run pytest
+
+      # The check that justifies committing results and figures at all: re-run
+      # the study and require the committed parquet to come back byte-identical.
+      # If this fails, the experiment is not deterministic and every figure
+      # built from it is unverifiable.
+      - name: Results are reproducible
+        run: |
+          uv run python -m research.tasks.train study=example
+          git diff --exit-code -- code/studies/
+
+      # Same idea for figures: rebuilding from committed results must not change
+      # a single byte of the committed PDFs.
+      - name: Figures are reproducible
+        run: |
+          make plots
+          git diff --exit-code -- docs/
+
+  paper:
+    name: paper (compile + generated-file check)
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      # Runs in a clean container, so no global ~/.latexmkrc can leak into the
+      # build — which is exactly the point of checking here as well as locally.
+      - name: Generated files are current
+        run: make check-generated
+
+      - name: Compile every document
+        run: make papers
+
+      - name: Submission bundle builds
+        run: make arxiv
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: papers
+          path: docs/*/build/main.pdf
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: submission-bundles
+          path: build/*-arxiv.zip
+          if-no-files-found: ignore
+
+  figures:
+    name: figures (draw.io export normalization)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      # `--check` only inspects committed SVG exports; it does not need the
+      # draw.io desktop CLI, which cannot run headless here.
+      - name: Exports are normalized
+        run: make check-figures

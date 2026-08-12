@@ -1,0 +1,86 @@
+[project]
+name = "research-monorepo"
+version = "0.1.0"
+description = "Research monorepo: papers, experiment code and figures in one tree."
+requires-python = ">=3.12"
+
+# The root project is a thin aggregator: it pulls in the workspace members so
+# that a single `uv sync` at the repo root gives you everything.
+dependencies = [
+    "research",
+    "bibtexparser>=1.4,<2.0",   # tools/bib_absorb.py
+    "pyyaml>=6.0",              # tools/sync_paper.py reads .overleaf.yml
+]
+
+[project.optional-dependencies]
+# Opt in to the heavy ML stack with:  uv sync --extra ml
+ml = ["research[ml]"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9",
+    "pytest>=8.3",
+    "pre-commit>=4.0",
+]
+
+# ---------------------------------------------------------------------------
+# uv workspace: ONE lockfile for the whole monorepo.
+#
+# `code/vendor/*` is listed so that an upstream ML template vendored via
+# `git subtree add --prefix=code/vendor/<name>` becomes a workspace member
+# automatically. The glob tolerates an empty vendor/ directory.
+# ---------------------------------------------------------------------------
+[tool.uv.workspace]
+members = ["code", "code/vendor/*"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# ---------------------------------------------------------------------------
+# Torch index pinning.
+#
+# The platform marker is load-bearing: an unconditional `explicit = true`
+# CUDA index (as used in BirdJEPA) fails to resolve on darwin, which breaks
+# the single shared lockfile. On macOS torch comes from PyPI. Keep the marker
+# when you bump torch or the CUDA version.
+#
+# Workspace-root sources and indexes apply to every member, so this is the
+# only place that needs to know about CUDA.
+# ---------------------------------------------------------------------------
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+research = { workspace = true }
+torch = [{ index = "pytorch-cu124", marker = "sys_platform == 'linux'" }]
+
+[tool.ruff]
+line-length = 99            # matches the existing black --line-length 99 repos
+target-version = "py312"
+extend-exclude = ["code/vendor"]   # vendored upstream is not ours to lint
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "NPY", "RUF"]
+ignore = [
+    "E501",    # line length is enforced by the formatter, not the linter
+    "B008",    # hydra/typer idioms rely on calls in defaults
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["research"]
+
+[tool.pytest.ini_options]
+testpaths = ["code/tests"]
+addopts = "--strict-markers"
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true

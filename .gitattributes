@@ -1,0 +1,26 @@
+# Generated files that flow one way: repo -> Overleaf.
+#
+# `merge=ours` keeps OUR version when a `git subtree pull` brings back an
+# Overleaf-side change. These files are rebuilt by `make figures` / `make
+# sync-bib` from the sources of truth, so a merge would only ever corrupt them.
+#
+# New bibliography entries a coauthor adds on Overleaf are NOT lost by this:
+# `tools/bib_absorb.py` lifts them into the root references.bib before the
+# copy is regenerated. See AGENTS.md, "Overleaf sync".
+docs/paper-*/references.bib   merge=ours
+docs/paper-*/figures/*.pdf    binary merge=ours
+docs/paper-*/figures/*.png    binary merge=ours
+
+# Binary assets: never try to diff or merge these line-wise.
+*.pdf          binary
+*.png          binary
+*.parquet      binary
+figures/*.drawio.svg  -diff
+
+# Keep LaTeX and config text normalized across macOS / Linux / Overleaf.
+*.tex   text eol=lf
+*.bib   text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.py    text eol=lf
+*.sh    text eol=lf

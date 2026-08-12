@@ -1,0 +1,16 @@
+# Paths for local development (laptop).
+#
+# `root_dir` is resolved from the installed `research` package rather than from
+# the CWD, because Hydra changes the working directory before the task runs.
+# Swap the whole group on the cluster:  paths=default_linux
+
+root_dir: ${oc.env:PROJECT_ROOT,${hydra:runtime.cwd}}
+
+# Raw run output: checkpoints, per-step logs, W&B offline dirs. Gitignored.
+log_dir: ${paths.root_dir}/logs
+
+# Input data. Gitignored — fetch from HuggingFace or mount it.
+data_dir: ${paths.root_dir}/data
+
+# Committed, aggregated results. Written by the task via research.paths.
+output_dir: ${hydra:runtime.output_dir}

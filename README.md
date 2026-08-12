@@ -1,0 +1,137 @@
+# Research Monorepo Template
+
+A template for repositories where **the paper and the code that produces its
+numbers live in the same tree**. One bibliography, one environment, one command
+that rebuilds results, figures and PDF — and a check that fails when a figure no
+longer matches the data behind it.
+
+> Agents: read [`AGENTS.md`](AGENTS.md) first.
+
+## Why
+
+Papers and experiments normally live in separate repositories. Figures then
+travel by hand and go stale silently: nothing connects the PDF in the paper to
+the script that drew it. This layout closes that gap without giving up Overleaf,
+which is usually what forces the split in the first place.
+
+```
+references.bib          single source of truth for every document
+docs/<document>/        one LaTeX document each; syncs to Overleaf as a subtree
+docs/notes/             MyST site for background notes
+figures/                hand-authored draw.io schematics + export pipeline
+code/                   all experiment code
+  src/research/           the installable package
+  configs/                Hydra config tree
+  studies/<name>/         per-study results, figure scripts, slurm scripts
+  vendor/                 upstream ML templates, vendored via git subtree
+tools/                  bib materialization, Overleaf sync, staleness checks
+```
+
+## Quickstart
+
+```bash
+gh repo create my-project --template <this-repo> --private --clone
+cd my-project
+./bootstrap.sh          # names your project, renames the example, self-destructs
+```
+
+Then:
+
+```bash
+make            # list every target
+make setup      # uv sync   (add --extra ml for torch)
+make all        # results -> figures -> paper
+make check      # everything CI checks
+```
+
+The shipped example runs in about a second on CPU and exercises the whole chain,
+so a fresh clone is provably working before you change anything.
+
+## How it fits together
+
+```
+code/studies/<s>/results/*.parquet        run: make results     [committed, small]
+        │
+        │  code/studies/<s>/figures/*.py  run: make plots
+        ▼
+docs/<doc>/figures/*.pdf                                        [committed]
+        │
+references.bib ──make sync-bib──► docs/<doc>/references.bib     [generated copy]
+        │                                  │
+        └──────────────► docs/<doc>/main.tex   run: make paper
+                                           │
+                                           └──make sync-paper──► Overleaf
+```
+
+Three ideas do the work:
+
+**One bibliography.** Only the root `references.bib` is edited by hand. Each
+document gets a verbatim generated copy, because Overleaf compiles a document
+directory in isolation and cannot see the repository root. `make check-generated`
+fails if a copy has drifted.
+
+**Figures carry provenance.** `research.plotting.save_figure` records the script
+and the content hash of every input alongside the PDF. Change the results without
+rebuilding, and the build fails instead of shipping a stale plot. Figure PDFs are
+committed and byte-stable, so anyone — including Overleaf — can compile the paper
+without a GPU or a Python environment.
+
+**Overleaf via subtree.** Overleaf syncs a whole repository, so each paper gets a
+small satellite repo that `git subtree` maps `docs/<doc>/` onto. Coauthors keep
+working in Overleaf; `make pull-paper` brings their prose back and lifts any
+bibliography entries they added into the root file.
+
+## Requirements
+
+| Tool | For | Install |
+|---|---|---|
+| [uv](https://docs.astral.sh/uv/) | Python environment | `brew install uv` |
+| TeX Live / MacTeX | `latexmk`, `pdflatex` | `brew install --cask mactex` |
+| draw.io desktop | schematic export (optional) | `brew install --cask drawio` |
+| `mystmd` | notes site (optional) | `npm install -g mystmd` |
+| `gh` | creating Overleaf satellite repos (optional) | `brew install gh` |
+
+Python 3.12. One `uv.lock` covers the whole repository.
+
+## Common tasks
+
+| Task | Command |
+|---|---|
+| Run the study | `make results` |
+| Rebuild all figures | `make figures` |
+| Compile the paper | `make paper` |
+| Add a second document | `uv run python tools/new_paper.py paper-neurips26 --title "..."` |
+| Add a bibliography entry | edit `references.bib`, then `make sync-bib` |
+| Word count | `make wordcount` |
+| Diff against an earlier version | `make diff OLD=<git-ref>` |
+| Submission bundle (arXiv / PDF eXpress) | `make arxiv` |
+| Push to Overleaf | `make sync-paper` |
+| Pull coauthor changes | `make pull-paper` |
+| Vendor an upstream ML template | `make vendor-add NAME=x URL=git@...` |
+
+## Setting up Overleaf
+
+1. `gh repo create <you>/<paper-repo> --private`
+2. Put its SSH URL in `docs/<doc>/.overleaf.yml`
+3. `make sync-paper PAPER=<doc>`
+4. In Overleaf: **Menu → GitHub → link** that repository
+
+From then on, `make sync-paper` pushes and `make pull-paper` pulls. Overleaf's
+GitHub integration creates dated branches on the satellite — merge those into its
+`main` before pulling.
+
+## Conventions
+
+Documented in [`AGENTS.md`](AGENTS.md), which is written for AI assistants but is
+the authoritative reference for humans too. The parts worth knowing before your
+first commit:
+
+- Never hand-edit a generated file; regenerate it.
+- Runs must be deterministic given a seed — CI enforces it byte for byte.
+- Commit aggregated results, never raw runs or checkpoints.
+- Verify every citation. Never fabricate one.
+- Commit both `.drawio` sources and their exports.
+
+## License
+
+Add your own before publishing.

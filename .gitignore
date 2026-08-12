@@ -1,0 +1,59 @@
+# --- LaTeX build output -----------------------------------------------------
+build/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.bcf
+*.run.xml
+*.glo
+*.gls
+*.glg
+*.glsdefs
+*.acn
+*.acr
+*.ist
+
+# --- MyST notes site --------------------------------------------------------
+docs/**/_build/
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.uv_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- Experiment runtime output ----------------------------------------------
+# Raw runs, checkpoints and logs never enter git. Only the *aggregated*
+# results under code/studies/*/results/ are tracked (see .gitattributes and
+# AGENTS.md "Generated-file contract").
+logs/
+outputs/
+data/
+wandb/
+multirun/
+
+# --- Agent / pipeline scratch -----------------------------------------------
+artifacts/
+
+# --- OS / editor ------------------------------------------------------------
+.DS_Store
+*.swp
+*~
+
+# --- Deliberately NOT ignored -----------------------------------------------
+# Do not add patterns for these; they are tracked build outputs:
+#   docs/paper-*/figures/*.pdf      Overleaf compiles the paper subtree with no
+#                                   access to code/ and no shell-escape, so it
+#                                   cannot build figures itself.
+#   docs/paper-*/references.bib     materialized copy of the root bib.
+#   figures/*.drawio.{svg,png,pdf}  draw.io exports, committed beside sources.
+#   code/studies/*/results/*.parquet  aggregated results figures are built from.

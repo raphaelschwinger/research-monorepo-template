@@ -1,0 +1,14 @@
+# @package _global_
+#
+# The template's worked example. Copy this file to start a new study, and
+# create the matching `code/studies/<name>/` directory for its results,
+# figures, slurm scripts and README.
+#
+# A study file is the complete, citable description of one experiment: anything
+# that distinguishes it from the defaults lives here, so that
+# `study=<name>` reproduces it exactly.
+
+study_name: example
+results_name: metrics
+
+tags: ["template", "synthetic", "example"]

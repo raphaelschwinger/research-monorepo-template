@@ -1,0 +1,20 @@
+# Run-directory layout and logging. Matches the convention already used in
+# BirdJEPA so that run directories are comparable across repos.
+#
+# Everything under paths.log_dir is gitignored: this is the *raw* output.
+# Aggregated results are written separately, by the task, into
+# code/studies/<study>/results/.
+
+defaults:
+  - override hydra_logging: colorlog
+  - override job_logging: colorlog
+
+run:
+  dir: ${paths.log_dir}/${study_name}/runs/${now:%Y-%m-%d}_${now:%H-%M-%S}
+
+sweep:
+  dir: ${paths.log_dir}/${study_name}/multiruns/${now:%Y-%m-%d}_${now:%H-%M-%S}
+  subdir: ${hydra.job.num}
+
+job:
+  chdir: true
