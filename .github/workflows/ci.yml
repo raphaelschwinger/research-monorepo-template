@@ -100,10 +100,14 @@ jobs:
       # it months later, mid-deadline. Compile the first document under every
       # template on every push, and require the prose to come through untouched.
       - name: All templates build
+        # Plain POSIX sh: the texlive image has no bash, so GitHub falls back to
+        # `sh -e {0}` and brace expansion is not available here.
         run: |
-          set -euo pipefail
+          set -eu
           PAPER=$(basename "$(dirname "$(ls docs/*/main.tex | head -1)")")
-          BEFORE=$(sha256sum docs/$PAPER/{metadata,abstract,text,acronyms}.tex)
+          BEFORE=$(sha256sum \
+            "docs/$PAPER/metadata.tex" "docs/$PAPER/abstract.tex" \
+            "docs/$PAPER/text.tex" "docs/$PAPER/acronyms.tex")
           for t in $(ls -d tools/templates/*/ | xargs -n1 basename | grep -v '^_'); do
             echo "::group::$t"
             make set-template PAPER="$PAPER" TEMPLATE="$t" FORCE=1
