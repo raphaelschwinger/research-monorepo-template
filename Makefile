@@ -63,6 +63,7 @@ plots:  ## render data figures from committed results into docs/*/figures/
 drawio:  ## export figures/*.drawio to svg/png/pdf (needs the draw.io desktop CLI)
 	@if ls figures/*.drawio >/dev/null 2>&1; then \
 	  figures/tools/build-drawio-svg.sh; \
+	  $(PYTHON) tools/sync_paper.py materialize; \
 	else \
 	  echo "no .drawio sources under figures/ — skipping"; \
 	fi
@@ -76,7 +77,7 @@ check-figures:  ## verify draw.io SVG exports are normalized for light/dark mode
 
 # --- bibliography ------------------------------------------------------------
 
-sync-bib:  ## materialize the root references.bib into every document directory
+sync-bib:  ## materialize bib, styles, and schematic PDFs into every document directory
 	$(PYTHON) tools/sync_paper.py materialize
 
 bib-absorb:  ## lift bib entries added on Overleaf back into the root bib
@@ -106,6 +107,7 @@ new-paper:  ## scaffold a new document: make new-paper NAME=paper-x TITLE="..." 
 
 paper:  ## compile docs/$(PAPER) -> docs/$(PAPER)/build/main.pdf
 	@test -n "$(PAPER)" || { echo "error: no document found under docs/"; exit 1; }
+	$(PYTHON) tools/sync_paper.py materialize --paper $(PAPER)
 	cd docs/$(PAPER) && $(LATEXMK)
 
 papers:  ## compile every document under docs/

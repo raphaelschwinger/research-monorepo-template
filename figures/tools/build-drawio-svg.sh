@@ -10,7 +10,8 @@
 #
 # Requires:
 #   - draw.io desktop app (macOS: `brew install --cask drawio`)
-#   - python3 (stdlib only — used for the normalization script)
+#   - Inkscape (`brew install inkscape`) for PDF/PNG without label white boxes
+#   - python3 + Pillow (project dep) for SVG normalization and print export
 set -euo pipefail
 
 # Locate the draw.io CLI.
@@ -28,6 +29,7 @@ fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FIGURES_DIR="$REPO_ROOT/figures"
 NORMALIZE="$REPO_ROOT/figures/tools/theme-drawio-svg.py"
+PRINT_EXPORT="$REPO_ROOT/figures/tools/drawio-print-export.py"
 # Minimal padding around diagram content (draw.io default border is 0).
 DRAWIO_BORDER=0
 
@@ -57,10 +59,8 @@ for src in "${inputs[@]}"; do
   out_pdf="${src%.drawio}.drawio.pdf"
   echo "exporting  $src  ->  $out_svg"
   "$DRAWIO" -x -f svg -o "$out_svg" "$src"
-  echo "exporting  $src  ->  $out_pdf"
-  "$DRAWIO" -x -f pdf -e -b "$DRAWIO_BORDER" --crop -o "$out_pdf" "$src"
-  echo "exporting  $src  ->  $out_png"
-  "$DRAWIO" -x -f png -s 2 -b "$DRAWIO_BORDER" -o "$out_png" "$src"
+  echo "exporting  $src  ->  $out_pdf, $out_png (via Inkscape; transparent label rasters)"
+  python3 "$PRINT_EXPORT" "$out_svg" "$out_pdf" "$out_png"
   exported+=("$out_svg")
 done
 

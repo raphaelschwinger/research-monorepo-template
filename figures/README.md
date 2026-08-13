@@ -13,7 +13,8 @@ make check-figures   # verify the SVG exports are normalized
 ```
 
 Commit **both** the `.drawio` source and its exports. LaTeX includes the `.pdf`
-(or `.png`), never the `.drawio`.
+(or `.png`), never the `.drawio`. `make drawio` (and `make paper`) copy each
+`.drawio.pdf` into any `docs/<document>/figures/` that includes it.
 
 `tools/emit_drawio.py` additionally lets you *generate* a `.drawio` file from a
 script while keeping it editable by hand afterwards — useful for diagrams with
@@ -37,7 +38,8 @@ The accent palette is chosen to survive a CSS dark-mode
 `tools/theme-drawio-svg.py` enforces this on export; `--check` mode fails if an
 export has drifted.
 
-Requires the draw.io desktop CLI: `brew install --cask drawio`.
+Requires the draw.io desktop CLI (`brew install --cask drawio`) and Inkscape
+(`brew install inkscape`) for PDF/PNG export without opaque label backgrounds.
 
 ## 2. Data plots — `code/studies/<study>/figures/`
 

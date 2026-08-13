@@ -65,4 +65,7 @@ change template without touching the writing.
 |---|---|---|
 | `figures/learning_curve.pdf` | `code/studies/example/figures/fig_learning_curve.py` | `make plots` |
 
+If you add a `figures/*.drawio` schematic, `make drawio` and `make paper` copy
+its PDF into this directory for Overleaf — do not hand-copy it.
+
 See the root `AGENTS.md`, "The generated-file contract".

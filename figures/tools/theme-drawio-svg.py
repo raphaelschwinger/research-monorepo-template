@@ -62,16 +62,30 @@ LIGHT_DARK_RE = re.compile(
     r"\s*\)"
 )
 COLOR_SCHEME_RE = re.compile(r"color-scheme:\s*light\s+dark;?\s*")
+# Draw.io exports an opaque PNG fallback after each foreignObject text label.
+# Browsers prefer the HTML label; the PNG shows up as a white box if left in.
+LABEL_RASTER_FALLBACK_RE = re.compile(
+    r'(</foreignObject>)\s*<image\b[^>]*xlink:href="data:image/png;base64,[^"]*"[^>]*/>'
+)
+PAGE_RECT_PREFIX_RE = re.compile(
+    r"\A(\s*(?:<defs\b[^/]*/>\s*|<g\b[^>]*>\s*)*)"
+    r'<rect\b[^>]*\bfill="#[fF]{3,6}"[^>]*/>\s*'
+)
 
 
-def process(svg_path: Path) -> tuple[int, int, int]:
-    """Normalize an SVG for dark-mode-via-filter. Returns counts of
-    (white_fills_replaced, light_dark_calls_resolved, page_rects_removed)."""
-    original = svg_path.read_text(encoding="utf-8")
-    updated = original
+def strip_first_page_rect(s: str) -> tuple[str, int]:
+    """Remove a legacy full-page opaque white rect at the start of the SVG body."""
+    m = PAGE_RECT_PREFIX_RE.match(s)
+    if not m:
+        return s, 0
+    return m.group(1) + s[m.end() :], 1
 
-    # Resolve ``light-dark()`` first so whites hidden inside those calls
-    # are exposed to the white-fill normalization below.
+
+def normalize_svg_text(
+    updated: str, *, strip_label_rasters: bool = True
+) -> tuple[str, int, int, int, int]:
+    """Apply shared SVG normalizations in memory. Returns
+    (updated, n_white, n_light_dark, n_page_rect, n_label_rasters)."""
     updated, n_light_dark = LIGHT_DARK_RE.subn(r"\1", updated)
     updated = COLOR_SCHEME_RE.sub("", updated)
     updated, n_white_attr = WHITE_FILL_ATTR_RE.subn('fill="none"', updated)
@@ -81,30 +95,29 @@ def process(svg_path: Path) -> tuple[int, int, int]:
     n_page_rect = 0
     svg_open_match = re.search(r"<svg\b[^>]*>", updated)
     if svg_open_match:
-        svg_body_start = svg_open_match.end()
-        head = updated[:svg_body_start]
-        body = updated[svg_body_start:]
-
-        def _strip_first_page_rect(s: str) -> tuple[str, int]:
-            # Only remove a full-page opaque rect that sits at the very start
-            # of the SVG body (possibly wrapped in <g> / <defs>-adjacent
-            # whitespace). We bail out quickly if the first element isn't such
-            # a rect to avoid touching interior rectangles.
-            prefix_re = re.compile(
-                r"\A(\s*(?:<defs\b[^/]*/>\s*|<g\b[^>]*>\s*)*)"
-                r'<rect\b[^>]*\bfill="#[fF]{3,6}"[^>]*/>\s*'
-            )
-            m = prefix_re.match(s)
-            if not m:
-                return s, 0
-            return m.group(1) + s[m.end() :], 1
-
-        body, n_page_rect = _strip_first_page_rect(body)
+        head = updated[: svg_open_match.end()]
+        body = updated[svg_open_match.end() :]
+        body, n_page_rect = strip_first_page_rect(body)
         updated = head + body
+
+    n_label_rasters = 0
+    if strip_label_rasters:
+        updated, n_label_rasters = LABEL_RASTER_FALLBACK_RE.subn(r"\1", updated)
+    return updated, n_white, n_light_dark, n_page_rect, n_label_rasters
+
+
+def process(svg_path: Path) -> tuple[int, int, int, int]:
+    """Normalize an SVG for dark-mode-via-filter. Returns counts of
+    (white_fills_replaced, light_dark_calls_resolved, page_rects_removed,
+    label_rasters_removed)."""
+    original = svg_path.read_text(encoding="utf-8")
+    updated, n_white, n_light_dark, n_page_rect, n_label_rasters = normalize_svg_text(
+        original
+    )
 
     if updated != original:
         svg_path.write_text(updated, encoding="utf-8")
-    return n_white, n_light_dark, n_page_rect
+    return n_white, n_light_dark, n_page_rect, n_label_rasters
 
 
 def find_svgs(root: Path) -> list[Path]:
@@ -150,11 +163,12 @@ def main(argv: list[str] | None = None) -> int:
     total_white = 0
     total_light_dark = 0
     total_rects = 0
+    total_labels = 0
     changed: list[Path] = []
 
     for svg in targets:
         before = svg.read_text(encoding="utf-8")
-        n_white, n_light_dark, n_rect = process(svg)
+        n_white, n_light_dark, n_rect, n_labels = process(svg)
         after = svg.read_text(encoding="utf-8")
         if before != after:
             changed.append(svg)
@@ -164,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         total_white += n_white
         total_light_dark += n_light_dark
         total_rects += n_rect
+        total_labels += n_labels
         rel = svg.relative_to(REPO_ROOT) if svg.is_absolute() and REPO_ROOT in svg.parents else svg
         status = (
             "would change"
@@ -172,7 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(
             f"{status:>12}  {rel}  "
-            f"(white-fills: {n_white}, light-dark: {n_light_dark}, page-rect: {n_rect})"
+            f"(white-fills: {n_white}, light-dark: {n_light_dark}, "
+            f"page-rect: {n_rect}, label-rasters: {n_labels})"
         )
 
     print()
@@ -180,7 +196,8 @@ def main(argv: list[str] | None = None) -> int:
         f"summary: {len(changed)} file(s) modified, "
         f"{total_white} white fill(s) replaced, "
         f"{total_light_dark} light-dark() call(s) resolved, "
-        f"{total_rects} page rect(s) removed"
+        f"{total_rects} page rect(s) removed, "
+        f"{total_labels} label raster(s) removed"
     )
 
     if args.check and changed:

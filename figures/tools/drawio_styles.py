@@ -59,11 +59,12 @@ S = {
     ),
     # Edges + labels.
     "edge": (
-        f"endArrow=block;endFill=1;html=1;strokeColor=#000000;strokeWidth=1.5;{SKETCH};{FONT}"
+        f"endArrow=block;endFill=1;html=1;strokeColor=#000000;strokeWidth=1.5;"
+        f"labelBackgroundColor=none;{SKETCH};{FONT}"
     ),
     "edge_dashed": (
         f"endArrow=block;endFill=1;html=1;strokeColor=#000000;strokeWidth=1.5;"
-        f"dashed=1;{SKETCH};{FONT}"
+        f"dashed=1;labelBackgroundColor=none;{SKETCH};{FONT}"
     ),
     "edge_label": f"{SKETCH};{FONT}",
     "text": TEXT,
