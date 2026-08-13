@@ -58,6 +58,7 @@ branch: main
 """
 
 ACRONYMS = """\
+% !TEX root = main.tex
 % Acronym definitions for this document. Define them here, never inline.
 % See the root AGENTS.md, "Acronyms", for the full policy.
 
@@ -65,6 +66,7 @@ ACRONYMS = """\
 """
 
 METADATA = """\
+% !TEX root = main.tex
 %% Document metadata — title, authors, keywords.
 %%
 %% THIS FILE IS YOURS. It is template-agnostic: `make set-template` rewrites
@@ -102,6 +104,7 @@ METADATA = """\
 """
 
 ABSTRACT = """\
+% !TEX root = main.tex
 %% The abstract, prose only — no \\begin{abstract}, the template supplies that.
 %% THIS FILE IS YOURS: `make set-template` never touches it.
 
@@ -109,6 +112,7 @@ ABSTRACT = """\
 """
 
 TEXT = """\
+% !TEX root = main.tex
 %% The body of the paper — every section lives here.
 %%
 %% THIS FILE IS YOURS. `make set-template` rewrites main.tex but never touches
