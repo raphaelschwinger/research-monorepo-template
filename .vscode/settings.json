@@ -1,0 +1,44 @@
+{
+  // LaTeX Workshop: rebuild the paper PDF on save, matching `make paper`.
+  //
+  // Pin the root to this document. A glob like docs/**/main.tex also matches
+  // tools/templates/*/main.tex (all of them `\input{text}`), so saving an
+  // included file can compile a template — or nothing — while the PDF you
+  // have open never updates. bootstrap.sh rewrites `paper-example` to the
+  // project's document name.
+  //
+  // `-norc -r .latexmkrc` is the same hermetic invocation as the Makefile:
+  // a global ~/.latexmkrc (often Overleaf's, with qpdf hooks) must not
+  // participate.
+  "latex-workshop.latex.autoBuild.run": "onSave",
+  "latex-workshop.latex.outDir": "%DIR%/build",
+  "latex-workshop.latex.rootFile.doNotPrompt": true,
+  "latex-workshop.latex.search.rootFiles.include": ["docs/paper-example/main.tex"],
+  "latex-workshop.latex.search.rootFiles.exclude": ["tools/**", "code/**"],
+  "latex-workshop.latex.recipe.default": "latexmk (project)",
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "latexmk (project)",
+      "tools": ["latexmk_project"]
+    }
+  ],
+  "latex-workshop.latex.autoClean.run": "onSucceeded",
+  "latex-workshop.latex.tools": [
+    {
+      "name": "latexmk_project",
+      "command": "latexmk",
+      "args": [
+        "-norc",
+        "-r",
+        "%WORKSPACE_FOLDER%/docs/paper-example/.latexmkrc",
+        "-synctex=1",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "%WORKSPACE_FOLDER%/docs/paper-example/main.tex"
+      ],
+      "cwd": "%WORKSPACE_FOLDER%/docs/paper-example",
+      "env": {}
+    }
+  ],
+  "latex-workshop.view.pdf.viewer": "tab"
+}
