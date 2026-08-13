@@ -80,7 +80,10 @@
       "settings": {
         "terminal.integrated.defaultProfile.linux": "bash",
         "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
-        "latex-workshop.latex.outDir": "%DIR%/build"
+        "latex-workshop.latex.outDir": "%DIR%/build",
+        "latex-workshop.latex.autoBuild.run": "onSave",
+        "latex-workshop.latex.search.rootFiles.include": ["docs/**/main.tex"],
+        "latex-workshop.latex.search.rootFiles.exclude": ["tools/**", "code/**"]
       }
     }
   },

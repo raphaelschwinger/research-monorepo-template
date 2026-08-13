@@ -1,0 +1,41 @@
+{
+  // LaTeX Workshop: rebuild the paper PDF on save, matching `make paper`.
+  //
+  // This monorepo has several main.tex files (the paper plus every template)
+  // and all of them `\input{text}`. Without narrowing the root-file search,
+  // saving text.tex can compile a template — or compile nothing — while the
+  // PDF you have open (docs/<doc>/build/main.pdf) never updates.
+  //
+  // `-norc -r .latexmkrc` is the same hermetic invocation as the Makefile:
+  // a global ~/.latexmkrc (often Overleaf's, with qpdf hooks) must not
+  // participate.
+  "latex-workshop.latex.autoBuild.run": "onSave",
+  "latex-workshop.latex.outDir": "%DIR%/build",
+  "latex-workshop.latex.rootFile.doNotPrompt": true,
+  "latex-workshop.latex.search.rootFiles.include": ["docs/**/main.tex"],
+  "latex-workshop.latex.search.rootFiles.exclude": ["tools/**", "code/**"],
+  "latex-workshop.latex.recipe.default": "latexmk (project)",
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "latexmk (project)",
+      "tools": ["latexmk_project"]
+    }
+  ],
+  "latex-workshop.latex.tools": [
+    {
+      "name": "latexmk_project",
+      "command": "latexmk",
+      "args": [
+        "-norc",
+        "-r",
+        "%DIR%/.latexmkrc",
+        "-synctex=1",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "%DOC%"
+      ],
+      "env": {}
+    }
+  ],
+  "latex-workshop.view.pdf.viewer": "tab"
+}
