@@ -16,11 +16,11 @@ monorepo. The satellite repo is the adapter: `git subtree` maps
 
 # Commands
 
-    sync_paper.py materialize --paper paper-example   # copy root bib into the paper dir
+    sync_paper.py materialize --paper paper-example   # copy bib, styles, schematic PDFs
     sync_paper.py push        --paper paper-example   # materialize + subtree push
     sync_paper.py pull        --paper paper-example   # subtree pull + absorb bib entries
 
-`materialize` is what `make sync-bib` runs; it is safe and offline.
+`materialize` is what `make sync-bib` and `make paper` run; it is safe and offline.
 
 # Before pushing
 
@@ -40,8 +40,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _common import (
+    drawio_pdf_sources,
     ensure_remote,
     git,
+    paper_drawio_pdf_names,
     read_document_template,
     read_template,
     read_yaml,
@@ -87,16 +89,39 @@ def _copy_if_changed(source: Path, target: Path, root: Path, changed: list[str])
         changed.append(rel(target, root))
 
 
+def _materialize_drawio_figures(paper: Path, root: Path, changed: list[str]) -> None:
+    """Copy root `figures/*.drawio.pdf` into this document's figures/ directory.
+
+    Overleaf cannot see the repo-root `figures/` tree, so each document keeps a
+    generated copy of every schematic it includes. A paper opts in by already
+    having the copy, or by referencing the basename from a `.tex` file.
+    """
+    sources = drawio_pdf_sources(root)
+    wanted = paper_drawio_pdf_names(paper)
+    if not wanted:
+        return
+
+    dest_dir = paper / "figures"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for name in sorted(wanted):
+        source = sources.get(name)
+        if source is None:
+            continue
+        _copy_if_changed(source, dest_dir / name, root, changed)
+
+
 def materialize(paper: Path, root: Path) -> list[str]:
     """Copy the sources of truth into the paper directory. Returns changed files.
 
-    Two kinds of generated file land here, for the same reason: Overleaf
+    Three kinds of generated file land here, for the same reason: Overleaf
     compiles the document directory in isolation, so anything the compiler needs
     must sit beside main.tex.
 
       * `references.bib` — a verbatim copy of the root bibliography.
       * template assets — `researchcommon.sty`, and a vendored `arxiv*.sty` or
         `orcid.pdf` when the document's template calls for them.
+      * schematic PDFs — copies of `figures/*.drawio.pdf` that this document
+        includes (or already has under `figures/`).
     """
     changed: list[str] = []
 
@@ -112,6 +137,8 @@ def materialize(paper: Path, root: Path) -> list[str]:
                     f"which does not exist"
                 )
             _copy_if_changed(source, paper / source.name, root, changed)
+
+    _materialize_drawio_figures(paper, root, changed)
 
     return changed
 
@@ -169,7 +196,7 @@ def ensure_history_link(paper: Path, prefix: str, root: Path) -> None:
 
 
 def cmd_materialize(args, root: Path) -> int:
-    """Copy the root references.bib into each document directory."""
+    """Copy bib, styles, and schematic PDFs into each document directory."""
     from _common import paper_dirs
 
     papers = [resolve_paper(args.paper, root)] if args.paper else paper_dirs(root)

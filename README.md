@@ -123,7 +123,8 @@ habits are what keep `text.tex` compiling under all four.
 |---|---|---|
 | [uv](https://docs.astral.sh/uv/) | Python environment | `brew install uv` |
 | TeX Live / MacTeX | `latexmk`, `pdflatex` | `brew install --cask mactex` |
-| draw.io desktop | schematic export (optional) | `brew install --cask drawio` |
+| draw.io desktop | schematic SVG export (optional) | `brew install --cask drawio` |
+| Inkscape | schematic PDF/PNG without opaque labels (optional) | `brew install inkscape` |
 | `mystmd` | notes site (optional) | `npm install -g mystmd` |
 | `gh` | creating Overleaf satellite repos (optional) | `brew install gh` |
 | Docker + VS Code Dev Containers | GPU dev container (optional) | see below |
@@ -331,7 +332,9 @@ first commit:
   never let a figure depend on a system font.
 - Commit aggregated results, never raw runs or checkpoints.
 - Verify every citation. Never fabricate one.
-- Commit both `.drawio` sources and their exports.
+- Commit both `.drawio` sources and their exports. `make drawio` and
+  `make paper` copy each `.drawio.pdf` into any `docs/<document>/figures/`
+  that includes it (Overleaf cannot see the repo-root `figures/` tree).
 
 ## License
 

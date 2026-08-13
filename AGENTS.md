@@ -43,7 +43,8 @@ This is the most important thing to understand before editing anything.
 | `docs/*/{metadata,abstract,text,acronyms}.tex` | **source** | yes — this is the writing |
 | `docs/*/*.sty`, `docs/*/orcid.pdf` | generated copy | **no** — edit `tools/templates/` |
 | `docs/*/.template.yml` | generated | **no** — written by `make set-template` |
-| `docs/*/figures/*.pdf` | generated | **no** — regenerate with `make plots` |
+| `docs/*/figures/*.pdf` (data plots) | generated | **no** — regenerate with `make plots` |
+| `docs/*/figures/*.drawio.pdf` | generated copy | **no** — `make drawio` copies from `figures/` |
 | `docs/*/figures/.provenance.json` | generated | **no** — written by `save_figure` |
 | `code/studies/*/results/*.parquet` | generated, **committed** | no — regenerate with `make results` |
 | `figures/*.drawio` | source | yes |
@@ -81,7 +82,10 @@ make check        # everything CI checks: lint, tests, generated files, figures
 There are two kinds, and they never mix:
 
 - **Schematics** — hand-authored `figures/*.drawio` at the repo root, exported
-  by `make drawio`. Architecture diagrams, conceptual figures.
+  by `make drawio`. Architecture diagrams, conceptual figures. The PDF export
+  is copied into any `docs/<document>/figures/` that includes it, because
+  Overleaf cannot see the repo-root `figures/` tree. `make paper` refreshes
+  those copies before compiling.
 - **Data plots** — `code/studies/<study>/figures/*.py`, rendered by `make plots`.
 
 Every data plot **must** go through `research.plotting.save_figure` and declare

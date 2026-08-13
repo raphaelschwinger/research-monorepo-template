@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+# Basenames of schematic PDFs included from LaTeX (`foo.drawio.pdf`).
+_DRAWIO_PDF_NAME = re.compile(r"[\w.-]+\.drawio\.pdf")
 
 PROVENANCE_FILENAME = ".provenance.json"
 
@@ -67,6 +71,26 @@ def write_provenance(figures_dir: Path, data: dict) -> None:
     figures_dir.mkdir(parents=True, exist_ok=True)
     # sort_keys + trailing newline keeps the diff minimal and the file stable.
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def drawio_pdf_sources(root: Path | None = None) -> dict[str, Path]:
+    """`figures/*.drawio.pdf` at the repo root, keyed by basename."""
+    root = root or repo_root()
+    figures = root / "figures"
+    if not figures.is_dir():
+        return {}
+    return {p.name: p for p in sorted(figures.glob("*.drawio.pdf"))}
+
+
+def paper_drawio_pdf_names(paper: Path) -> set[str]:
+    """Schematic PDFs this document uses: existing copies plus TeX includes."""
+    names: set[str] = set()
+    figures_dir = paper / "figures"
+    if figures_dir.is_dir():
+        names.update(p.name for p in figures_dir.glob("*.drawio.pdf"))
+    for tex in paper.glob("*.tex"):
+        names.update(_DRAWIO_PDF_NAME.findall(tex.read_text(encoding="utf-8", errors="replace")))
+    return names
 
 
 TEMPLATE_CONFIG = ".template.yml"

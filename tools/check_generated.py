@@ -8,7 +8,11 @@ aspirational. It is wired into pre-commit and into CI, and it checks:
     to the root `references.bib`. The copy exists only because Overleaf compiles
     the paper subtree in isolation and cannot see the repo root.
 
-2.  **Figure provenance.** Every figure PDF recorded in
+2.  **Schematic copies.** `docs/<paper>/figures/*.drawio.pdf` must be
+    byte-identical to the matching export under `figures/`. Same reason: the
+    compiler never sees the repo-root figures tree.
+
+3.  **Figure provenance.** Every figure PDF recorded in
     `docs/<paper>/figures/.provenance.json` must still match the inputs it was
     built from. Content hashes are used rather than mtimes, because a fresh
     `git clone` gives every file the same checkout time.
@@ -29,7 +33,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _common import (
     Reporter,
+    drawio_pdf_sources,
     paper_dirs,
+    paper_drawio_pdf_names,
     read_document_template,
     read_provenance,
     read_template,
@@ -98,13 +104,38 @@ def check_template_assets(paper: Path, root: Path, report: Reporter) -> None:
             )
 
 
+def check_drawio_copies(paper: Path, root: Path, report: Reporter) -> None:
+    """Document copies of `figures/*.drawio.pdf` must match the root exports."""
+    sources = drawio_pdf_sources(root)
+    for name in sorted(paper_drawio_pdf_names(paper)):
+        dest = paper / "figures" / name
+        source = sources.get(name)
+        dest_rel = rel(dest, root)
+
+        if source is None:
+            report.error(
+                f"{dest_rel} has no matching export at figures/{name}.\n"
+                f"         Add the .drawio source under figures/ and run `make drawio`."
+            )
+            continue
+
+        if not dest.is_file():
+            report.error(f"{dest_rel} is missing. Run: make sync-bib")
+            continue
+
+        if dest.read_bytes() != source.read_bytes():
+            report.error(
+                f"{dest_rel} differs from figures/{name}.\n"
+                f"         That file is a generated copy. Run `make drawio` (or `make paper`)."
+            )
+
+
 def check_figure_provenance(paper: Path, root: Path, report: Reporter) -> None:
     figures_dir = paper / "figures"
     provenance = read_provenance(figures_dir)
 
     if not provenance:
-        # A paper with no generated figures is fine (schematics-only papers
-        # reference figures/ at the repo root instead).
+        # A paper with no data plots is fine; schematics are checked separately.
         return
 
     for figure_name, record in sorted(provenance.items()):
@@ -158,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     for paper in papers:
         check_bib_copy(paper, root, report)
         check_template_assets(paper, root, report)
+        check_drawio_copies(paper, root, report)
         check_figure_provenance(paper, root, report)
     return report.finish()
 
