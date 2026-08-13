@@ -15,10 +15,27 @@
 %% by each template's main.tex instead.
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{researchcommon}[2026/08/12 Shared prose macros for the research monorepo]
+\ProvidesPackage{researchcommon}[2026/08/13 Shared prose macros for the research monorepo]
 
 \RequirePackage[most]{tcolorbox}
 \RequirePackage{enumitem}
+
+%% --- Cross-reference names --------------------------------------------------
+%% cleveref's default \cref is sentence-case ("fig.~1"). IEEE and most CS
+%% venues capitalise the label even mid-sentence ("Fig.~1", "Table~1",
+%% "Section~2"). Every template loads cleveref before this file.
+\crefname{figure}{Fig.}{Figs.}
+\Crefname{figure}{Fig.}{Figs.}
+\crefname{table}{Table}{Tables}
+\Crefname{table}{Table}{Tables}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+\crefname{subsection}{Section}{Sections}
+\Crefname{subsection}{Section}{Sections}
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+\crefname{subappendix}{Appendix}{Appendices}
+\Crefname{subappendix}{Appendix}{Appendices}
 
 %% --- Contributions box ------------------------------------------------------
 %% A boxed, numbered list of contributions, referenceable as C1, C2, ...
